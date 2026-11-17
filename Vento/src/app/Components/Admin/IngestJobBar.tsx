@@ -66,7 +66,7 @@ export default function IngestJobBar() {
 
   if (running) {
     return (
-      <div className="fixed inset-x-0 top-0 z-[60] border-b border-[#165170]/30 bg-[#cce1ee]/95 px-4 py-2 shadow-sm backdrop-blur">
+      <div className="fixed inset-x-0 top-0 z-[200] border-b border-[#165170]/30 bg-[#cce1ee]/95 px-4 py-2 shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-3 text-[12px] text-[#123f57]">
           <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-[#165170]/40 border-t-[#165170]" />
           <span className="font-semibold">Actualización de datos en curso…</span>
@@ -106,7 +106,7 @@ export default function IngestJobBar() {
       : "border-red-300 bg-red-50";
   const textTone = ok ? "text-emerald-800" : canceled ? "text-amber-800" : "text-red-800";
   return (
-    <div className={`fixed inset-x-0 top-0 z-[60] border-b px-4 py-2 shadow-sm ${tone}`}>
+    <div className={`fixed inset-x-0 top-0 z-[200] border-b px-4 py-2 shadow-sm ${tone}`}>
       <div className="mx-auto flex max-w-5xl items-center gap-2 text-[12px]">
         <span className={textTone}>
           {ok ? (

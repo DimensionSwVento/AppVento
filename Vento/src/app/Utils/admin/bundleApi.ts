@@ -233,10 +233,21 @@ export async function applyChunk(
 
 // ── Simulación en modo TEMPLATE (sin backend) ────────────────────────────────
 // Permite probar la ESTÉTICA y UX del flujo en 2º plano (barra global, progreso,
-// cancelar, popup de concurrencia, estados finales) sin servidor. Un job falso que
-// avanza por un timer en memoria; lo comparten la barra y la página (mismo cliente).
-let _tplJob: IngestJob | null = null;
+// cancelar, popup de concurrencia, estados finales) sin servidor. El job falso vive
+// en `window` para compartirse SÍ O SÍ entre la PÁGINA (lo lanza) y la BARRA (lo
+// muestra), que están en árboles distintos (layout vs page) → sin depender de que
+// el bundler comparta la misma instancia de módulo.
 let _tplTimer: ReturnType<typeof setInterval> | null = null;
+
+function _tplGet(): IngestJob | null {
+  if (typeof window === "undefined") return null;
+  return (window as unknown as { __ventoDemoJob?: IngestJob | null }).__ventoDemoJob ?? null;
+}
+function _tplSet(j: IngestJob | null): void {
+  if (typeof window !== "undefined") {
+    (window as unknown as { __ventoDemoJob?: IngestJob | null }).__ventoDemoJob = j;
+  }
+}
 
 function _tplDemoSummary(): IngestJob["summary"] {
   return {
@@ -263,19 +274,18 @@ function _tplDemoSummary(): IngestJob["summary"] {
 }
 
 function _tplStart(emplazamiento: string): IngestJob {
-  const totalChunks = 8;
-  const totalRows = 120_000;
-  _tplJob = {
+  const job: IngestJob = {
     id: `tpl-${Date.now()}`, status: "running", started_by: "tú (demo)",
-    emplazamiento, total_chunks: totalChunks, done_chunks: 0,
-    total_rows: totalRows, done_rows: 0, current_file: "variables.h3.parquet",
+    emplazamiento, total_chunks: 8, done_chunks: 0,
+    total_rows: 120_000, done_rows: 0, current_file: "variables.h3.parquet",
     error: "", summary: _tplDemoSummary(),
     started_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     finished_at: null,
   };
+  _tplSet(job);
   if (_tplTimer) clearInterval(_tplTimer);
   _tplTimer = setInterval(() => {
-    const j = _tplJob;
+    const j = _tplGet();
     if (!j || j.status !== "running") {
       if (_tplTimer) clearInterval(_tplTimer);
       _tplTimer = null;
@@ -291,8 +301,9 @@ function _tplStart(emplazamiento: string): IngestJob {
       if (_tplTimer) clearInterval(_tplTimer);
       _tplTimer = null;
     }
+    _tplSet(j);
   }, 900);
-  return _tplJob;
+  return job;
 }
 
 /** Lanza la ingesta en 2º PLANO (subproceso server-side): sigue aunque se cierre
@@ -303,7 +314,8 @@ export async function startBackground(
   emplazamiento: "onshore" | "offshore" = "onshore",
 ): Promise<IngestJob> {
   if (!USE_BACKEND) {
-    if (_tplJob && _tplJob.status === "running") {
+    const cur = _tplGet();
+    if (cur && cur.status === "running") {
       throw new ApiError(
         "Ya hay una actualización en curso (demo, por tú (demo)). Espera a que termine antes de subir otra.",
         409,
@@ -319,17 +331,24 @@ export async function startBackground(
 
 /** Estado del job de ingesta en 2º plano (para la barra de todos los admins). */
 export async function fetchIngestJob(): Promise<{ job: IngestJob | null }> {
-  if (!USE_BACKEND) return { job: _tplJob };
+  // Clon superficial: nueva referencia en cada lectura → la barra re-renderiza
+  // aunque el job se mute en sitio (si no, React hace bail-out por Object.is).
+  if (!USE_BACKEND) {
+    const j = _tplGet();
+    return { job: j ? { ...j } : null };
+  }
   return api<{ job: IngestJob | null }>(`/job`, { method: "GET" });
 }
 
 /** Cancela la ingesta en 2º plano en curso (marca 'canceled' + detiene el subproceso). */
 export async function cancelIngest(): Promise<{ canceled: boolean }> {
   if (!USE_BACKEND) {
-    if (_tplJob && _tplJob.status === "running") {
-      _tplJob.status = "canceled";
-      _tplJob.error = "cancelada (demo)";
-      _tplJob.finished_at = new Date().toISOString();
+    const j = _tplGet();
+    if (j && j.status === "running") {
+      j.status = "canceled";
+      j.error = "cancelada (demo)";
+      j.finished_at = new Date().toISOString();
+      _tplSet(j);
     }
     if (_tplTimer) {
       clearInterval(_tplTimer);
