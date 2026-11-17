@@ -11,6 +11,7 @@ import {
   fetchChunkPlan,
   applyChunk,
   finalizeBundle,
+  startBackground,
   uploadBundle,
   ApiError,
   COLUMN_KINDS,
@@ -93,6 +94,10 @@ export default function AdminBundlePage() {
   // Otra ingesta corre en el server (candado 409): aviso persistente para que el
   // admin sepa que debe esperar a que termine antes de guardar esta máster.
   const [ingestBusy, setIngestBusy] = useState(false);
+  // Ingesta en 2º plano: popup cerrable de concurrencia (otro admin ya subiendo) y
+  // flag de "lanzada" (el progreso lo muestra la barra global del layout admin).
+  const [concurrencyMsg, setConcurrencyMsg] = useState<string | null>(null);
+  const [bgStarted, setBgStarted] = useState(false);
   // Ingesta por PAQUETES: progreso (filas), registro por lote y resultado final.
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [chunkLog, setChunkLog] = useState<ChunkRow[]>([]);
@@ -265,6 +270,27 @@ export default function AdminBundlePage() {
     }
     await runIngest(r, chunkPlan);
   }, [root, uploadedNames, toast, runIngest]);
+
+  // Ingesta en 2º PLANO (server-side): lanza el subproceso y vuelve al instante.
+  // La subida sigue aunque se cierre esta web; el progreso lo muestra la barra
+  // global (todos los admins). 409 → popup de concurrencia (otro admin ya subiendo).
+  const runBackground = useCallback(async () => {
+    const r = root.trim();
+    if (!r) return;
+    try {
+      await startBackground(r, emplazamiento);
+      setBgStarted(true);
+      toast.success(
+        "Actualización lanzada en 2º plano. Puedes cerrar esta página: el progreso aparece en la barra superior.",
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        setConcurrencyMsg(e.message);
+      } else {
+        toast.error(e instanceof Error ? e.message : "No se pudo lanzar la ingesta");
+      }
+    }
+  }, [root, emplazamiento, toast]);
 
   // Reintenta SOLO los lotes que fallaron (idempotente por h3_index).
   const reintentarFallidos = useCallback(async () => {
@@ -561,12 +587,31 @@ export default function AdminBundlePage() {
                   </span>
                 </p>
               )}
-              <div className="mt-2 flex items-center gap-3">
+              {bgStarted && (
+                <p className="mt-2 rounded-lg border-l-4 border-emerald-400 bg-emerald-50 px-3 py-2.5 text-[12px] leading-snug text-emerald-800">
+                  <strong>Actualización en 2º plano iniciada.</strong> La ingesta corre en el
+                  servidor y sigue aunque cierres esta página. El progreso aparece en la barra
+                  superior (lo ven todos los admins).
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {/* PRIMARIO: ingesta en 2º plano (server-side, resiliente). */}
+                <button
+                  type="button"
+                  onClick={runBackground}
+                  disabled={bgStarted || pendientes > 0}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#165170ff] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1e6a8c] disabled:opacity-40"
+                  title="La subida corre en el servidor y sigue aunque cierres la web"
+                >
+                  Actualizar en 2º plano
+                </button>
+                {/* SECUNDARIO: ingesta clásica en esta pestaña (se corta si cierras la web). */}
                 <button
                   type="button"
                   onClick={aplicar}
                   disabled={applying || pendientes > 0}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#165170ff] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1e6a8c] disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#165170] px-5 py-2.5 text-sm font-semibold text-[#165170] hover:bg-[#cce1ee]/40 disabled:opacity-40"
+                  title="Ingesta en esta pestaña — no cierres la página hasta terminar"
                 >
                   {applying && (
                     <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -580,7 +625,7 @@ export default function AdminBundlePage() {
                       : progress && progress.total > 0
                         ? `Guardando… ${Math.round((progress.done / progress.total) * 100)}%`
                         : "Preparando lotes…"
-                    : "Guardar los datos"}
+                    : "Guardar en esta pestaña"}
                 </button>
                 {pendientes > 0 && (
                   <span className="text-xs text-red-600">
@@ -720,6 +765,38 @@ export default function AdminBundlePage() {
           )}
         </div>
       </div>
+
+      {/* Popup CERRABLE de concurrencia: otro admin ya tiene una actualización en
+          curso (guard server-side 409). No se puede lanzar otra hasta que termine. */}
+      {concurrencyMsg && (
+        <div
+          className="fixed inset-0 z-[96] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setConcurrencyMsg(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="flex items-center gap-2 text-base font-bold text-[#165170ff]">
+              ⏳ Actualización en curso
+            </h3>
+            <p className="mt-2 text-[13px] leading-snug text-gray-700">{concurrencyMsg}</p>
+            <p className="mt-2 text-[12px] text-gray-500">
+              El progreso de la actualización en curso aparece en la barra superior. Vuelve a
+              intentar cuando termine.
+            </p>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setConcurrencyMsg(null)}
+                className="rounded-full bg-[#165170ff] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1e6a8c]"
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Aviso pre-ingesta: qué archivos entran a la actualización y cuáles NO.
           Evita que se crea que "se actualiza todo" cuando la ingesta procesa

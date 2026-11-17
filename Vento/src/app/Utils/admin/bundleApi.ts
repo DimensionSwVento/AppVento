@@ -194,6 +194,25 @@ export interface ChunkResult {
   variables?: ColumnDesc[];    // qué variables (con clase + metadata) trajo el lote
 }
 
+/** Estado de la ingesta de máster en 2º plano (subproceso server-side, estado en
+ *  BD). Lo ven TODOS los admins para la barra "actualización en curso". */
+export interface IngestJob {
+  id: string;
+  status: "running" | "done" | "error";
+  started_by: string;
+  emplazamiento: string;
+  total_chunks: number;
+  done_chunks: number;
+  total_rows: number;
+  done_rows: number;
+  current_file: string;
+  error: string;
+  summary: { files?: ChunkFileDesc[]; meta_faltante?: string[] };
+  started_at: string | null;
+  updated_at: string | null;
+  finished_at: string | null;
+}
+
 /** Plan de paquetes (un row-group por lote) para ingerir consecutivamente. */
 export async function fetchChunkPlan(root: string): Promise<ChunkPlan> {
   return api<ChunkPlan>(`/chunks`, { method: "POST", body: JSON.stringify({ root }) });
@@ -210,6 +229,23 @@ export async function applyChunk(
     method: "POST",
     body: JSON.stringify({ root, file, row_group: rowGroup, emplazamiento }),
   });
+}
+
+/** Lanza la ingesta en 2º PLANO (subproceso server-side): sigue aunque se cierre
+ *  la web. 409 si ya hay una en curso (→ popup de concurrencia). */
+export async function startBackground(
+  root: string,
+  emplazamiento: "onshore" | "offshore" = "onshore",
+): Promise<IngestJob> {
+  return api<IngestJob>(`/start-background`, {
+    method: "POST",
+    body: JSON.stringify({ root, emplazamiento }),
+  });
+}
+
+/** Estado del job de ingesta en 2º plano (para la barra de todos los admins). */
+export async function fetchIngestJob(): Promise<{ job: IngestJob | null }> {
+  return api<{ job: IngestJob | null }>(`/job`, { method: "GET" });
 }
 
 /** Cierra la ingesta por paquetes: registra la nueva versión de la máster
