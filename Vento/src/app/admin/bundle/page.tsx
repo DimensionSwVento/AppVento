@@ -16,6 +16,7 @@ import {
   COLUMN_KINDS,
   type BundlePlan,
   type ChunkPlan,
+  type ColumnDesc,
   type PlanColumn,
 } from "../../Utils/admin/bundleApi";
 
@@ -33,6 +34,7 @@ type ChunkRow = {
   ms: number;
   ok: boolean;
   error?: string;
+  variables?: ColumnDesc[]; // qué variables (clase + metadata) trajo el lote
 };
 type IngestResult = {
   ok: boolean;
@@ -45,6 +47,39 @@ type IngestResult = {
 const fmtN = new Intl.NumberFormat("es-CO");
 const fmtDur = (ms: number) =>
   ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+
+// Resumen compacto de las variables de un lote: clase (modelo/informativa/…) y si
+// a alguna variable modelo/informativa le falta metadata (fuente/unidad/descripción).
+function ChunkVariables({ vars }: { vars: ColumnDesc[] }) {
+  const modelo = vars.filter((v) => v.clase === "variable_modelo").length;
+  const inf = vars.filter((v) => v.clase === "variable_informativa").length;
+  const faltan = vars.filter((v) => v.metadata === "falta");
+  return (
+    <details className="text-[11px]">
+      <summary className="cursor-pointer text-gray-600">
+        {vars.length} var
+        {modelo > 0 ? ` · ${modelo} modelo` : ""}
+        {inf > 0 ? ` · ${inf} inf` : ""}
+        {faltan.length > 0 && (
+          <span className="ml-1 font-semibold text-amber-600">· ⚠️ {faltan.length} sin metadata</span>
+        )}
+      </summary>
+      <ul className="mt-1 space-y-0.5 pl-1">
+        {vars.map((v) => (
+          <li key={v.name} className="flex flex-wrap items-center gap-1">
+            <span className="font-mono text-gray-700">{v.label || v.name}</span>
+            <span className="rounded bg-gray-100 px-1 text-[10px] text-gray-500">{v.clase_label}</span>
+            {v.metadata === "falta" && (
+              <span className="text-[10px] text-amber-600">
+                ⚠️ falta {(v.faltan || []).join(", ")}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 export default function AdminBundlePage() {
   const toast = useToast();
@@ -164,7 +199,7 @@ export default function AdminBundlePage() {
             const res = await applyChunk(r, ch.file, ch.row_group, emplazamiento);
             const ms = Math.round(performance.now() - cs);
             doneRows += res.processed;
-            log.push({ file: ch.file, rowGroup: ch.row_group, rows: res.processed, ms, ok: true });
+            log.push({ file: ch.file, rowGroup: ch.row_group, rows: res.processed, ms, ok: true, variables: res.variables });
           } catch (e) {
             const ms = Math.round(performance.now() - cs);
             if (e instanceof ApiError && e.status === 409) setIngestBusy(true);
@@ -245,7 +280,7 @@ export default function AdminBundlePage() {
         const res = await applyChunk(r, f.file, f.rowGroup, emplazamiento);
         byKey.set(`${f.file}#${f.rowGroup}`, {
           file: f.file, rowGroup: f.rowGroup, rows: res.processed,
-          ms: Math.round(performance.now() - cs), ok: true,
+          ms: Math.round(performance.now() - cs), ok: true, variables: res.variables,
         });
       } catch (e) {
         byKey.set(`${f.file}#${f.rowGroup}`, {
@@ -615,16 +650,30 @@ export default function AdminBundlePage() {
                         <th className="px-3 py-1.5 font-semibold">Archivo</th>
                         <th className="px-3 py-1.5 font-semibold">Lote</th>
                         <th className="px-3 py-1.5 font-semibold">Hex</th>
+                        <th className="px-3 py-1.5 font-semibold">Variables</th>
                         <th className="px-3 py-1.5 font-semibold">Tiempo</th>
                         <th className="px-3 py-1.5 font-semibold">Estado</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {chunkLog.map((c) => (
+                      {chunkLog.map((c, i) => {
+                        // Las variables son iguales en todos los row-groups de un
+                        // archivo → se muestran solo en el PRIMER lote de cada archivo.
+                        const firstOfFile = i === 0 || chunkLog[i - 1].file !== c.file;
+                        return (
                         <tr key={`${c.file}#${c.rowGroup}`} className="border-t border-gray-50">
                           <td className="px-3 py-1.5 font-mono text-gray-700">{c.file}</td>
                           <td className="px-3 py-1.5 text-gray-500">{c.rowGroup}</td>
                           <td className="px-3 py-1.5 text-gray-700">{fmtN.format(c.rows)}</td>
+                          <td className="px-3 py-1.5 align-top">
+                            {firstOfFile && c.variables && c.variables.length > 0 ? (
+                              <ChunkVariables vars={c.variables} />
+                            ) : (
+                              <span className="text-gray-300" title={firstOfFile ? "" : "mismo archivo"}>
+                                {firstOfFile ? "—" : "↑"}
+                              </span>
+                            )}
+                          </td>
                           <td className="px-3 py-1.5 text-gray-500">{fmtDur(c.ms)}</td>
                           <td className="px-3 py-1.5">
                             {c.ok ? (
@@ -641,11 +690,32 @@ export default function AdminBundlePage() {
                             )}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               )}
+
+              {/* Resumen de HUECOS de metadata: variables modelo/informativa que
+                  entraron pero NO tienen fuente/unidad/descripción → a completar. */}
+              {(() => {
+                const faltan = [
+                  ...new Map(
+                    chunkLog
+                      .flatMap((c) => c.variables ?? [])
+                      .filter((v) => v.metadata === "falta")
+                      .map((v) => [v.name, v] as const),
+                  ).values(),
+                ];
+                return faltan.length > 0 ? (
+                  <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                    ⚠️ {faltan.length} variable(s) con metadata faltante:{" "}
+                    {faltan.map((v) => v.label || v.name).join(", ")}. Complétala en Admin →
+                    Metadatos.
+                  </p>
+                ) : null;
+              })()}
             </section>
           )}
         </div>

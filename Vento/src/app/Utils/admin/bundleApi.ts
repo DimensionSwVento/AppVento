@@ -163,17 +163,35 @@ export interface ChunkItem {
   row_group: number;
   rows: number;
 }
+/** Descriptor de una columna del bundle: clase, destino y —si es variable de
+ *  modelo/informativa— su label y si tiene metadata (fuente/unidad/descripción). */
+export interface ColumnDesc {
+  name: string;
+  clase: string;            // variable_modelo | variable_informativa | alerta | …
+  clase_label: string;      // etiqueta legible ("Modelo (puntúa)", "Informativa"…)
+  destino: string | null;   // columna de hexagon a la que va
+  label?: string | null;    // solo variables modelo/informativa
+  metadata?: "ok" | "falta"; // solo variables modelo/informativa
+  faltan?: string[];        // qué metadata falta (fuente/unidad/descripción)
+}
+export interface ChunkFileDesc {
+  file: string;
+  variables: ColumnDesc[];
+}
 export interface ChunkPlan {
   root: string;
   chunks: ChunkItem[];
   total_chunks: number;
   total_rows: number;
+  files?: ChunkFileDesc[];     // preview por archivo (qué variables/clases trae)
+  meta_faltante?: string[];    // variables modelo/informativa con hueco de metadata
 }
 export interface ChunkResult {
   processed: number;
   file: string;
   row_group: number;
   provided: string[];
+  variables?: ColumnDesc[];    // qué variables (con clase + metadata) trajo el lote
 }
 
 /** Plan de paquetes (un row-group por lote) para ingerir consecutivamente. */
