@@ -20,6 +20,7 @@ import {
   type ColumnDesc,
   type PlanColumn,
 } from "../../Utils/admin/bundleApi";
+import { USE_BACKEND } from "../../Utils/projectData";
 
 const ESTADO_META: Record<PlanColumn["estado"], { label: string; cls: string }> = {
   ok: { label: "OK", cls: "bg-emerald-100 text-emerald-700" },
@@ -353,6 +354,34 @@ export default function AdminBundlePage() {
             reconoce para que lo confirmes, y luego los guarda. No necesitas escribir
             ninguna ruta.
           </p>
+
+          {/* MODO TEMPLATE: demo para probar la estética del flujo en 2º plano
+              (barra global, progreso, cancelar, popup) sin backend. */}
+          {!USE_BACKEND && (
+            <div className="mt-3 rounded-xl border-2 border-dashed border-[#165170]/50 bg-[#cce1ee]/20 p-3 text-[12px]">
+              <p className="mb-2 font-semibold text-[#165170]">
+                Modo template (demo visual, sin servidor)
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await startBackground("demo", emplazamiento);
+                    setBgStarted(true);
+                    toast.success("Demo lanzada — mira la barra superior (progreso, cancelar, final).");
+                  } catch (e) {
+                    if (e instanceof ApiError && e.status === 409) setConcurrencyMsg(e.message);
+                  }
+                }}
+                className="rounded-full bg-[#165170ff] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e6a8c]"
+              >
+                ▶ Probar barra de actualización en 2º plano
+              </button>
+              <span className="ml-2 text-gray-500">
+                Púlsalo dos veces para ver el popup de concurrencia.
+              </span>
+            </div>
+          )}
 
           {/* Guía rápida en carrusel + léeme */}
           <QuickGuide

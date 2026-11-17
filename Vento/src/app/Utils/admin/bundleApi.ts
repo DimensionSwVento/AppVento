@@ -231,12 +231,86 @@ export async function applyChunk(
   });
 }
 
+// ── Simulación en modo TEMPLATE (sin backend) ────────────────────────────────
+// Permite probar la ESTÉTICA y UX del flujo en 2º plano (barra global, progreso,
+// cancelar, popup de concurrencia, estados finales) sin servidor. Un job falso que
+// avanza por un timer en memoria; lo comparten la barra y la página (mismo cliente).
+let _tplJob: IngestJob | null = null;
+let _tplTimer: ReturnType<typeof setInterval> | null = null;
+
+function _tplDemoSummary(): IngestJob["summary"] {
+  return {
+    files: [
+      {
+        file: "variables.h3.parquet",
+        variables: [
+          { name: "tec_001_t", clase: "variable_modelo", clase_label: "Modelo (puntúa)", destino: "variables", label: "Velocidad del viento", metadata: "ok", faltan: [] },
+          { name: "amb_005_s", clase: "variable_modelo", clase_label: "Modelo (puntúa)", destino: "variables", label: "Áreas protegidas", metadata: "falta", faltan: ["fuente", "unidad"] },
+          { name: "soc_010_se", clase: "variable_informativa", clase_label: "Informativa", destino: "variables", label: "Densidad poblacional", metadata: "ok", faltan: [] },
+          { name: "amb_excl_01", clase: "excluyente", clase_label: "Excluyente", destino: "tipo_celda" },
+        ],
+      },
+      {
+        file: "criterios.h3.parquet",
+        variables: [
+          { name: "tec", clase: "criterio", clase_label: "Criterio", destino: "scores" },
+          { name: "global", clase: "global", clase_label: "Score general", destino: "score_general" },
+        ],
+      },
+    ],
+    meta_faltante: ["amb_005_s"],
+  };
+}
+
+function _tplStart(emplazamiento: string): IngestJob {
+  const totalChunks = 8;
+  const totalRows = 120_000;
+  _tplJob = {
+    id: `tpl-${Date.now()}`, status: "running", started_by: "tú (demo)",
+    emplazamiento, total_chunks: totalChunks, done_chunks: 0,
+    total_rows: totalRows, done_rows: 0, current_file: "variables.h3.parquet",
+    error: "", summary: _tplDemoSummary(),
+    started_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    finished_at: null,
+  };
+  if (_tplTimer) clearInterval(_tplTimer);
+  _tplTimer = setInterval(() => {
+    const j = _tplJob;
+    if (!j || j.status !== "running") {
+      if (_tplTimer) clearInterval(_tplTimer);
+      _tplTimer = null;
+      return;
+    }
+    j.done_chunks = Math.min(j.total_chunks, j.done_chunks + 1);
+    j.done_rows = Math.min(j.total_rows, Math.round((j.done_chunks / j.total_chunks) * j.total_rows));
+    j.current_file = j.done_chunks <= 4 ? "variables.h3.parquet" : "criterios.h3.parquet";
+    j.updated_at = new Date().toISOString();
+    if (j.done_chunks >= j.total_chunks) {
+      j.status = "done";
+      j.finished_at = new Date().toISOString();
+      if (_tplTimer) clearInterval(_tplTimer);
+      _tplTimer = null;
+    }
+  }, 900);
+  return _tplJob;
+}
+
 /** Lanza la ingesta en 2º PLANO (subproceso server-side): sigue aunque se cierre
- *  la web. 409 si ya hay una en curso (→ popup de concurrencia). */
+ *  la web. 409 si ya hay una en curso (→ popup de concurrencia). En template:
+ *  job simulado para probar la UI. */
 export async function startBackground(
   root: string,
   emplazamiento: "onshore" | "offshore" = "onshore",
 ): Promise<IngestJob> {
+  if (!USE_BACKEND) {
+    if (_tplJob && _tplJob.status === "running") {
+      throw new ApiError(
+        "Ya hay una actualización en curso (demo, por tú (demo)). Espera a que termine antes de subir otra.",
+        409,
+      );
+    }
+    return _tplStart(emplazamiento);
+  }
   return api<IngestJob>(`/start-background`, {
     method: "POST",
     body: JSON.stringify({ root, emplazamiento }),
@@ -245,11 +319,24 @@ export async function startBackground(
 
 /** Estado del job de ingesta en 2º plano (para la barra de todos los admins). */
 export async function fetchIngestJob(): Promise<{ job: IngestJob | null }> {
+  if (!USE_BACKEND) return { job: _tplJob };
   return api<{ job: IngestJob | null }>(`/job`, { method: "GET" });
 }
 
 /** Cancela la ingesta en 2º plano en curso (marca 'canceled' + detiene el subproceso). */
 export async function cancelIngest(): Promise<{ canceled: boolean }> {
+  if (!USE_BACKEND) {
+    if (_tplJob && _tplJob.status === "running") {
+      _tplJob.status = "canceled";
+      _tplJob.error = "cancelada (demo)";
+      _tplJob.finished_at = new Date().toISOString();
+    }
+    if (_tplTimer) {
+      clearInterval(_tplTimer);
+      _tplTimer = null;
+    }
+    return { canceled: true };
+  }
   return api<{ canceled: boolean }>(`/cancel`, { method: "POST" });
 }
 

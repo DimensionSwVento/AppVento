@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { fetchIngestJob, cancelIngest, type IngestJob } from "../../Utils/admin/bundleApi";
 import { USE_BACKEND } from "../../Utils/projectData";
 
-const POLL_MS = 3000;
+// En template (demo) se sondea más seguido para ver la animación del job simulado.
+const POLL_MS = USE_BACKEND ? 3000 : 800;
 
 /**
  * Barra GLOBAL de "actualización de datos en curso" para TODOS los admins. Sondea
@@ -31,7 +32,8 @@ export default function IngestJobBar() {
   };
 
   useEffect(() => {
-    if (!USE_BACKEND) return;
+    // Sondea también en template: ahí `fetchIngestJob` devuelve el job SIMULADO
+    // (demo) para poder validar la estética sin backend.
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
