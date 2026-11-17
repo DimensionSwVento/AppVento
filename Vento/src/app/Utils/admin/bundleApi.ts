@@ -276,14 +276,15 @@ function _tplDemoSummary(): IngestJob["summary"] {
 function _tplStart(emplazamiento: string): IngestJob {
   const job: IngestJob = {
     id: `tpl-${Date.now()}`, status: "running", started_by: "tú (demo)",
-    emplazamiento, total_chunks: 8, done_chunks: 0,
-    total_rows: 120_000, done_rows: 0, current_file: "variables.h3.parquet",
+    emplazamiento, total_chunks: 24, done_chunks: 0,
+    total_rows: 600_000, done_rows: 0, current_file: "variables.h3.parquet",
     error: "", summary: _tplDemoSummary(),
     started_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     finished_at: null,
   };
   _tplSet(job);
   if (_tplTimer) clearInterval(_tplTimer);
+  // 24 lotes × 1.5 s ≈ 36 s → tiempo de sobra para revisar la estética.
   _tplTimer = setInterval(() => {
     const j = _tplGet();
     if (!j || j.status !== "running") {
@@ -293,7 +294,7 @@ function _tplStart(emplazamiento: string): IngestJob {
     }
     j.done_chunks = Math.min(j.total_chunks, j.done_chunks + 1);
     j.done_rows = Math.min(j.total_rows, Math.round((j.done_chunks / j.total_chunks) * j.total_rows));
-    j.current_file = j.done_chunks <= 4 ? "variables.h3.parquet" : "criterios.h3.parquet";
+    j.current_file = j.done_chunks <= j.total_chunks / 2 ? "variables.h3.parquet" : "criterios.h3.parquet";
     j.updated_at = new Date().toISOString();
     if (j.done_chunks >= j.total_chunks) {
       j.status = "done";
@@ -302,7 +303,7 @@ function _tplStart(emplazamiento: string): IngestJob {
       _tplTimer = null;
     }
     _tplSet(j);
-  }, 900);
+  }, 1500);
   return job;
 }
 
