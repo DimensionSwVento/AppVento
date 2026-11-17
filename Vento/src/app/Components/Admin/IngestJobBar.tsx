@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchIngestJob, type IngestJob } from "../../Utils/admin/bundleApi";
+import { fetchIngestJob, cancelIngest, type IngestJob } from "../../Utils/admin/bundleApi";
 import { USE_BACKEND } from "../../Utils/projectData";
 
 const POLL_MS = 3000;
@@ -16,6 +16,19 @@ const POLL_MS = 3000;
 export default function IngestJobBar() {
   const [job, setJob] = useState<IngestJob | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const [canceling, setCanceling] = useState(false);
+
+  const onCancel = async () => {
+    if (!window.confirm("¿Cancelar la actualización de datos en curso? Los lotes ya aplicados quedan; no se registra la nueva versión.")) return;
+    setCanceling(true);
+    try {
+      await cancelIngest();
+    } catch {
+      /* el poll reflejará el estado real */
+    } finally {
+      setCanceling(false);
+    }
+  };
 
   useEffect(() => {
     if (!USE_BACKEND) return;
@@ -62,30 +75,47 @@ export default function IngestJobBar() {
           {job.started_by && (
             <span className="truncate text-[#165170]/70">por {job.started_by}</span>
           )}
-          <div className="ml-auto h-1.5 w-40 shrink-0 overflow-hidden rounded-full bg-white/60">
+          <div className="h-1.5 w-40 shrink-0 overflow-hidden rounded-full bg-white/60">
             <div
               className="h-full rounded-full bg-[#165170] transition-[width] duration-500"
               style={{ width: `${pct}%` }}
             />
           </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={canceling}
+            className="shrink-0 rounded-full border border-[#165170]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#165170] hover:bg-white/60 disabled:opacity-50"
+          >
+            {canceling ? "Cancelando…" : "Cancelar"}
+          </button>
         </div>
       </div>
     );
   }
 
+  // Terminal: done (verde) · canceled (ámbar) · error (rojo).
   const ok = job.status === "done";
+  const canceled = job.status === "canceled";
+  const tone = ok
+    ? "border-emerald-300 bg-emerald-50"
+    : canceled
+      ? "border-amber-300 bg-amber-50"
+      : "border-red-300 bg-red-50";
+  const textTone = ok ? "text-emerald-800" : canceled ? "text-amber-800" : "text-red-800";
   return (
-    <div
-      className={`fixed inset-x-0 top-0 z-[60] border-b px-4 py-2 shadow-sm ${
-        ok ? "border-emerald-300 bg-emerald-50" : "border-red-300 bg-red-50"
-      }`}
-    >
+    <div className={`fixed inset-x-0 top-0 z-[60] border-b px-4 py-2 shadow-sm ${tone}`}>
       <div className="mx-auto flex max-w-5xl items-center gap-2 text-[12px]">
-        <span className={ok ? "text-emerald-800" : "text-red-800"}>
+        <span className={textTone}>
           {ok ? (
             <>
               <strong>✓ Actualización de datos completada.</strong>{" "}
               {nf.format(job.done_rows)} filas.
+            </>
+          ) : canceled ? (
+            <>
+              <strong>⊘ Actualización cancelada.</strong> Los lotes ya aplicados quedaron; no
+              se registró la nueva versión.
             </>
           ) : (
             <>
@@ -100,7 +130,9 @@ export default function IngestJobBar() {
           className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold ${
             ok
               ? "text-emerald-700 hover:bg-emerald-100"
-              : "text-red-700 hover:bg-red-100"
+              : canceled
+                ? "text-amber-700 hover:bg-amber-100"
+                : "text-red-700 hover:bg-red-100"
           }`}
         >
           Cerrar

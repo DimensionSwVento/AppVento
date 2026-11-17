@@ -198,7 +198,7 @@ export interface ChunkResult {
  *  BD). Lo ven TODOS los admins para la barra "actualización en curso". */
 export interface IngestJob {
   id: string;
-  status: "running" | "done" | "error";
+  status: "running" | "done" | "error" | "canceled";
   started_by: string;
   emplazamiento: string;
   total_chunks: number;
@@ -246,6 +246,11 @@ export async function startBackground(
 /** Estado del job de ingesta en 2º plano (para la barra de todos los admins). */
 export async function fetchIngestJob(): Promise<{ job: IngestJob | null }> {
   return api<{ job: IngestJob | null }>(`/job`, { method: "GET" });
+}
+
+/** Cancela la ingesta en 2º plano en curso (marca 'canceled' + detiene el subproceso). */
+export async function cancelIngest(): Promise<{ canceled: boolean }> {
+  return api<{ canceled: boolean }>(`/cancel`, { method: "POST" });
 }
 
 /** Cierra la ingesta por paquetes: registra la nueva versión de la máster
