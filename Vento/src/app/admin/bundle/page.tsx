@@ -22,10 +22,24 @@ import {
 } from "../../Utils/admin/bundleApi";
 import { USE_BACKEND } from "../../Utils/projectData";
 
-const ESTADO_META: Record<PlanColumn["estado"], { label: string; cls: string }> = {
-  ok: { label: "OK", cls: "bg-emerald-100 text-emerald-700" },
-  propuesto: { label: "Propuesto", cls: "bg-blue-100 text-blue-700" },
-  pendiente: { label: "Pendiente", cls: "bg-red-100 text-red-700" },
+// label + estilo + ÍCONO (no depender solo del color, M-07) + HINT (qué hacer, M-02).
+const ESTADO_META: Record<
+  PlanColumn["estado"],
+  { label: string; cls: string; icon: string; hint: string }
+> = {
+  ok: { label: "OK", cls: "bg-emerald-100 text-emerald-700", icon: "✓", hint: "Conciliada." },
+  propuesto: {
+    label: "Propuesto",
+    cls: "bg-blue-100 text-blue-700",
+    icon: "◐",
+    hint: "Clase sugerida automáticamente — revísala y pulsa Guardar para confirmar.",
+  },
+  pendiente: {
+    label: "Pendiente",
+    cls: "bg-red-100 text-red-700",
+    icon: "⚠",
+    hint: "Completa Clase y Uso para conciliar.",
+  },
 };
 
 // Registro por LOTE (paquete) y resultado final de la ingesta por paquetes.
@@ -573,14 +587,26 @@ export default function AdminBundlePage() {
                 <Badge label={`${plan.files.length} archivos`} cls="bg-gray-100 text-gray-700" />
               </div>
 
+              {/* M-04: leyenda de estados/colores de la tabla de columnas. */}
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gray-500">
+                <span className="font-semibold text-gray-600">Cómo leer la tabla:</span>
+                <span><span className="text-red-600">⚠ Pendiente</span> — falta elegir Clase/Uso.</span>
+                <span><span className="text-blue-600">◐ Propuesto</span> — clase sugerida, confírmala.</span>
+                <span><span className="text-emerald-600">✓ OK</span> — conciliada.</span>
+                <span className="rounded bg-amber-50 px-1.5 ring-1 ring-amber-300">Resaltado ámbar</span>
+                <span>= campo por completar antes de guardar.</span>
+              </div>
+
               {/* Columnas */}
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-gray-100 shadow-sm">
+              <div className="mt-2 overflow-x-auto rounded-2xl border border-gray-100 shadow-sm">
                 <table className="w-full min-w-[820px] text-sm">
                   <thead>
                     <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400">
                       <th className="px-4 py-3">Columna</th>
                       <th className="px-4 py-3">Tipo</th>
-                      <th className="px-4 py-3">Clase</th>
+                      <th className="px-4 py-3">
+                        Clase <span className="text-red-500" title="Obligatoria">*</span>
+                      </th>
                       <th className="px-4 py-3">Usos</th>
                       <th className="px-4 py-3">Estado</th>
                       <th className="px-4 py-3" />
@@ -926,6 +952,15 @@ function ColumnRow({
   // variable necesitan saber A QUÉ entidad se adjuntan.
   const needsTarget = kind === "campo" || kind === "bandera";
 
+  // M-03: el botón solo hace algo si hay CAMBIOS (o si está pendiente de conciliar).
+  // Así no "parece activo pero no hace nada" en filas ya conciliadas.
+  const dirty =
+    kind !== (col.kind ?? "variable_informativa") ||
+    usos !== (col.usos ?? "") ||
+    (needsTarget && targetRef.trim() !== "");
+  const isPend = col.estado === "pendiente";
+  const canSave = isPend || dirty;
+
   const save = async () => {
     setSaving(true);
     try {
@@ -943,16 +978,20 @@ function ColumnRow({
     }
   };
 
-  const isPend = col.estado === "pendiente";
+  const em = ESTADO_META[col.estado];
   return (
     <tr className={`border-b border-gray-50 last:border-0 ${isPend ? "bg-red-50/40" : ""}`}>
       <td className="px-4 py-2 font-mono text-[12px] text-gray-800">{col.name}</td>
       <td className="px-4 py-2 text-[11px] uppercase text-gray-400">{col.tipo_dato}</td>
       <td className="px-4 py-2">
+        {/* M-01: estilo de campo EDITABLE (no gris "deshabilitado") + Clase obligatoria. */}
         <select
           value={kind}
           onChange={(e) => setKind(e.target.value)}
-          className="rounded-md border border-gray-200 px-2 py-1 text-xs outline-none focus:border-[#165170ff]"
+          aria-label="Clase (obligatoria)"
+          className={`rounded-md border bg-white px-2 py-1 text-xs text-gray-800 outline-none focus:border-[#165170ff] ${
+            isPend ? "border-amber-400 ring-1 ring-amber-200" : "border-[#165170]/50"
+          }`}
         >
           {COLUMN_KINDS.map((k) => (
             <option key={k} value={k}>
@@ -966,7 +1005,7 @@ function ColumnRow({
             value={targetRef}
             onChange={(e) => setTargetRef(e.target.value)}
             placeholder="adjuntar a… (ej. AMB_005)"
-            className="mt-1 block w-40 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:border-[#165170ff]"
+            className="mt-1 block w-40 rounded-md border border-amber-400 bg-amber-50 px-2 py-1 text-xs outline-none focus:border-[#165170ff]"
           />
         )}
       </td>
@@ -976,20 +1015,27 @@ function ColumnRow({
           value={usos}
           onChange={(e) => setUsos(e.target.value)}
           placeholder="mapa,informe…"
-          className="w-32 rounded-md border border-gray-200 px-2 py-1 text-xs outline-none focus:border-[#165170ff]"
+          className="w-32 rounded-md border border-[#165170]/40 bg-white px-2 py-1 text-xs text-gray-800 outline-none focus:border-[#165170ff]"
         />
       </td>
       <td className="px-4 py-2">
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ESTADO_META[col.estado].cls}`}>
-          {ESTADO_META[col.estado].label}
+        {/* M-07: ícono + texto (no solo color). M-02: tooltip con qué hacer. */}
+        <span
+          title={em.hint}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${em.cls}`}
+        >
+          <span aria-hidden="true">{em.icon}</span>
+          {em.label}
         </span>
       </td>
       <td className="px-4 py-2 text-right">
+        {/* M-03: deshabilitado (visual) si no hay cambios y no está pendiente. */}
         <button
           type="button"
           onClick={save}
-          disabled={saving}
-          className="rounded-full border border-[#165170ff] px-3 py-1 text-xs font-semibold text-[#165170ff] hover:bg-[#cce1ee]/40 disabled:opacity-40"
+          disabled={saving || !canSave}
+          title={!canSave ? "Sin cambios que guardar" : undefined}
+          className="rounded-full border border-[#165170ff] px-3 py-1 text-xs font-semibold text-[#165170ff] hover:bg-[#cce1ee]/40 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {saving ? "…" : isPend ? "Conciliar" : "Guardar"}
         </button>
