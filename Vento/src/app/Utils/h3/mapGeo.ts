@@ -3,14 +3,16 @@ import { COLOMBIA_POLYGONS } from "./h3Resolution";
 
 /** Mapeo zoom → resolución H3 (mismo criterio que h3TileIndex) para que la
  *  cuadrícula coincida visualmente. Se usa para el RENDER local (grid por tile,
- *  selección) — cada tile ya acota su propio costo por tamaño en píxeles. */
+ *  selección) — cada tile ya acota su propio costo por tamaño en píxeles.
+ *  PISO en res 4: es la resolución MÍNIMA que manejamos (las MV son res4–7; no
+ *  existe `mv_hexagon_res3`). Sin este piso, al alejar por debajo de zoom 6 el
+ *  grid/`displayRes`/resumen caían a res 3 (sin dato) → el mapa se veía "en res 3". */
 export function zoomToH3Res(zoom: number): number {
   if (zoom >= 12) return 8;
   if (zoom >= 10) return 7;
   if (zoom >= 8) return 6;
   if (zoom >= 7) return 5;
-  if (zoom >= 6) return 4;
-  return 3;
+  return 4;
 }
 
 // ── Presupuesto de hexágonos en pantalla (N) ──────────────────────────────────
