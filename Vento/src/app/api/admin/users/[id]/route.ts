@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "../route";
 import {
   updateUser,
+  deleteUser,
   getUserRoles,
   removeRealmRole,
   assignRealmRole,
   KeycloakAdminError,
 } from "../../../../Utils/apis/keycloakAdmin";
+import { proxyBackend } from "../../../../Utils/apis/backendProxy";
 import { UpdateUserPayload, APP_ROLES } from "../../../../types/user";
 
 export async function PUT(
@@ -87,11 +89,30 @@ export async function DELETE(
   }
 
   const { id } = await params;
+  // `?hard=true` → borrado DEFINITIVO (Keycloak + espejo local). Sin él, soft
+  // (enabled:false, reversible) — se conserva el comportamiento previo.
+  const hard = new URL(request.url).searchParams.get("hard") === "true";
 
   try {
-    // Disable user (soft delete)
-    await updateUser(id, { enabled: false });
+    if (hard) {
+      // 1) Elimina el usuario en Keycloak (irreversible).
+      await deleteUser(id);
+      // 2) Sincroniza el espejo local: borra app_user (cascade → sus informes).
+      //    Best-effort: si el backend no responde, el usuario ya quedó fuera de
+      //    Keycloak (no puede entrar); el espejo se puede limpiar luego.
+      try {
+        await proxyBackend(`/api/admin/users/${id}`, { method: "DELETE" });
+      } catch (e) {
+        console.error(`purge local mirror failed (id=${id}):`, e);
+      }
+      return NextResponse.json(
+        { message: "Usuario eliminado definitivamente" },
+        { status: 200 }
+      );
+    }
 
+    // Soft delete: desactivar (reversible).
+    await updateUser(id, { enabled: false });
     return NextResponse.json(
       { message: "Usuario desactivado correctamente" },
       { status: 200 }
@@ -101,7 +122,7 @@ export async function DELETE(
     console.error(`DELETE /users/[id] Error (id=${(await params).id}):`, message);
     const status = err instanceof KeycloakAdminError ? err.status : 500;
     return NextResponse.json(
-      { error: "Error al desactivar usuario" },
+      { error: hard ? "Error al eliminar el usuario" : "Error al desactivar usuario" },
       { status }
     );
   }
