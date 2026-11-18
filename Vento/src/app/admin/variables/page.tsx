@@ -282,9 +282,25 @@ export default function AdminVariablesPage() {
                               checked={v.enMapa}
                               onChange={(e) => {
                                 e.stopPropagation();
+                                const turningOn = !v.enMapa;
+                                // F-03: avisar si se activa en el mapa sin datos (capa vacía).
+                                if (turningOn && masterCodes.length > 0 && !varHasMapData(v, masterCodes)) {
+                                  toast.error(
+                                    `"${v.label}" no está vinculada a datos de la máster: la capa saldrá vacía. Vincula su master_id en "Editar detalle".`,
+                                  );
+                                }
                                 patch(v.id, { enMapa: !v.enMapa }, "Visualización en mapa actualizada");
                               }}
                             />
+                            {/* F-03: marca "sin datos" cuando está en mapa pero no casa con la máster. */}
+                            {v.enMapa && masterCodes.length > 0 && !varHasMapData(v, masterCodes) && (
+                              <span
+                                className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                                title="El master_id no casa con ninguna columna de la máster → la capa sale vacía"
+                              >
+                                ⚠ sin datos
+                              </span>
+                            )}
                             {/* Desplegable de MÉTODO de mapa, al lado del switch.
                                 Deshabilitado si "en mapa" está apagado. */}
                             <select
@@ -410,6 +426,19 @@ export default function AdminVariablesPage() {
       )}
     </main>
   );
+}
+
+// F-03: ¿la variable está vinculada a DATOS reales de la máster? (su master_id casa
+// con alguna columna de hexagon.variables). Si no, al activarla "en el mapa" la capa
+// sale vacía → se avisa. Normaliza dots/dashes a underscore para comparar.
+const _normCode = (s: string) => s.toLowerCase().replace(/[.\-]/g, "_");
+function varHasMapData(v: AdminVariable, codes: string[]): boolean {
+  if (!v.masterId || v.masterId.toUpperCase() === "NA") return false;
+  const m = _normCode(v.masterId);
+  return codes.some((c) => {
+    const cc = _normCode(c);
+    return cc === m || cc.startsWith(m + "_") || m.startsWith(cc + "_");
+  });
 }
 
 function Toggle({
@@ -569,6 +598,14 @@ function EditVarModal({
   return (
     <ModalShell onClose={onClose} title={`Editar detalle — ${v.label}`}>
       <form onSubmit={submit}>
+        {/* M-06: aclarar que en informativas los campos son SOLO descriptivos (no
+            puntúan) → no hay peso/polaridad (ya ocultos) y unidad/rango son contexto. */}
+        {!esModelo && (
+          <p className="mb-3 rounded-md bg-[#cce1ee]/40 px-3 py-2 text-[11px] leading-snug text-[#165170]">
+            ℹ️ <b>Variable informativa</b>: no participa en el cálculo del índice de idoneidad.
+            Los campos de abajo son <b>solo descriptivos</b> (contexto); no tiene peso ni polaridad.
+          </p>
+        )}
         <Field label="Código de la máster (master_id)">
           <input
             value={masterId}
