@@ -10,9 +10,11 @@ import {
   fetchMasterCodes,
   updateDataset,
   updateVariable,
+  deleteVariable,
   type AdminVariable,
   type VariableTipo,
 } from "../../Utils/admin/catalogApi";
+import ConfirmDialog from "../../Components/ui/ConfirmDialog";
 import { DIMENSIONS, iconForVariable, type MapKind } from "../../Utils/variables/variablesCatalog";
 import {
   IconByKey,
@@ -67,6 +69,35 @@ export default function AdminVariablesPage() {
     }
   };
 
+  // F-02: nombres DUPLICADOS (misma etiqueta en varias variables/dimensiones).
+  // `dupLabels` = etiquetas normalizadas que aparecen ≥2 veces en la pestaña actual.
+  const normLabel = (s: string) => s.trim().toLowerCase();
+  const dupLabels = (() => {
+    const count = new Map<string, number>();
+    for (const v of vars) count.set(normLabel(v.label), (count.get(normLabel(v.label)) ?? 0) + 1);
+    return new Set([...count.entries()].filter(([, n]) => n > 1).map(([k]) => k));
+  })();
+  const dupCount = [...dupLabels].length;
+
+  // Borrado con confirmación (modal Vento). Solo informativas; el backend rechaza
+  // las del modelo (409).
+  const [deleting, setDeleting] = useState<AdminVariable | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setDeletingBusy(true);
+    try {
+      await deleteVariable(deleting.id);
+      toast.success(`Variable "${deleting.label}" eliminada`);
+      setDeleting(null);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo eliminar");
+    } finally {
+      setDeletingBusy(false);
+    }
+  };
+
   return (
     <main className="flex h-screen w-full">
       <SideBar>
@@ -115,6 +146,20 @@ export default function AdminVariablesPage() {
               </button>
             ))}
           </div>
+
+          {/* F-02: mini-alerta de nombres duplicados (misma etiqueta, distinta
+              dimensión/master_id). La dimensión va junto al nombre para distinguirlas. */}
+          {dupCount > 0 && (
+            <div className="mb-3 flex items-start gap-2 rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-[12px] leading-snug text-amber-800">
+              <span aria-hidden="true">⚠️</span>
+              <span>
+                Hay <b>{dupCount}</b> nombre(s) de variable repetido(s) en esta vista (misma
+                etiqueta en distinta dimensión o <code>master_id</code>). Revisa la{" "}
+                <b>dimensión</b> y el <b>Máster</b> de cada una para distinguirlas (van marcadas
+                con <span className="rounded bg-amber-200 px-1">duplicado</span>).
+              </span>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
             {/* Tabla */}
@@ -177,13 +222,45 @@ export default function AdminVariablesPage() {
                               <IconByKey iconKey={v.iconKey || iconForVariable(v.id)} className="h-4 w-4" strokeWidth={2.2} />
                             </span>
                             <div className="min-w-0">
-                              <p className="font-medium text-gray-800">{v.label}</p>
+                              <p className="flex flex-wrap items-center gap-1.5 font-medium text-gray-800">
+                                {v.label}
+                                {/* F-02: marca de nombre duplicado + su dimensión para distinguir. */}
+                                {dupLabels.has(normLabel(v.label)) && (
+                                  <span
+                                    className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                                    title="Hay otra variable con el mismo nombre en otra dimensión"
+                                  >
+                                    duplicado · {v.dimensionLabel}
+                                  </span>
+                                )}
+                              </p>
                               {v.excluyente && (
                                 <span className="text-[10px] font-semibold text-red-600">
                                   Excluyente
                                 </span>
                               )}
                             </div>
+                            {/* Eliminar: solo informativas (el modelo no se borra). */}
+                            {v.tipo === "informativa" && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeleting(v);
+                                }}
+                                title="Eliminar variable"
+                                aria-label={`Eliminar ${v.label}`}
+                                className="ml-auto shrink-0 rounded-md p-1 text-gray-300 hover:bg-red-50 hover:text-red-600"
+                              >
+                                <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+                                  <path
+                                    fillRule="evenodd"
+                                    d="M8.75 1.5a1 1 0 00-.95.68L7.5 3H4a1 1 0 000 2h.3l.84 10.1A2 2 0 007.13 17h5.74a2 2 0 001.99-1.9L15.7 5H16a1 1 0 100-2h-3.5l-.3-.82a1 1 0 00-.95-.68h-2.5zM9 7a1 1 0 112 0v6a1 1 0 11-2 0V7z"
+                                    clipRule="evenodd"
+                                  />
+                                </svg>
+                              </button>
+                            )}
                           </div>
                         </td>
                         <td className="px-3 py-2.5">
@@ -311,6 +388,24 @@ export default function AdminVariablesPage() {
             setCreating(false);
             await load();
           }}
+        />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Eliminar variable"
+          message={
+            <>
+              ¿Eliminar la variable <b>{deleting.label}</b> ({deleting.dimensionLabel})? Esta
+              acción no se puede deshacer. Solo se eliminan variables informativas; las del
+              modelo no se pueden borrar.
+            </>
+          }
+          confirmLabel="Eliminar"
+          cancelLabel="Cancelar"
+          variant="danger"
+          loading={deletingBusy}
+          onConfirm={confirmDelete}
+          onCancel={() => setDeleting(null)}
         />
       )}
     </main>

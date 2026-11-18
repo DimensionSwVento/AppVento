@@ -619,6 +619,17 @@ export async function updateVariable(
   return variablesStore.find((v) => v.id === id)!;
 }
 
+/** Elimina una variable INFORMATIVA. Las del MODELO no se eliminan (el backend
+ *  responde 409): el índice de idoneidad depende de ellas. */
+export async function deleteVariable(id: string): Promise<void> {
+  if (USE_BACKEND) {
+    await api(`/variables/${id}`, { method: "DELETE" });
+    return;
+  }
+  // Template: quita del store solo si es informativa (protege las del modelo).
+  variablesStore = variablesStore.filter((v) => !(v.id === id && v.tipo !== "modelo"));
+}
+
 /** Actualiza el dataset asociado a una variable (nueva versión/carga). */
 export async function updateDataset(
   id: string,
