@@ -150,13 +150,13 @@ export default function AdminVariablesPage() {
           {/* F-02: mini-alerta de nombres duplicados (misma etiqueta, distinta
               dimensión/master_id). La dimensión va junto al nombre para distinguirlas. */}
           {dupCount > 0 && (
-            <div className="mb-3 flex items-start gap-2 rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-[12px] leading-snug text-amber-800">
-              <span aria-hidden="true">⚠️</span>
+            <div className="mb-3 flex items-start gap-2 rounded-lg border-l-4 border-[#165170] bg-[#cce1ee]/40 px-3 py-2 text-[12px] leading-snug text-[#165170]">
+              <span aria-hidden="true">ℹ️</span>
               <span>
                 Hay <b>{dupCount}</b> nombre(s) de variable repetido(s) en esta vista (misma
                 etiqueta en distinta dimensión o <code>master_id</code>). Revisa la{" "}
                 <b>dimensión</b> y el <b>Máster</b> de cada una para distinguirlas (van marcadas
-                con <span className="rounded bg-amber-200 px-1">duplicado</span>).
+                con <span className="rounded bg-[#cce1ee] px-1 text-[#165170]">duplicado</span>).
               </span>
             </div>
           )}
@@ -245,7 +245,7 @@ export default function AdminVariablesPage() {
                                 {/* F-02: marca de nombre duplicado + su dimensión para distinguir. */}
                                 {dupLabels.has(normLabel(v.label)) && (
                                   <span
-                                    className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                                    className="rounded bg-[#cce1ee] px-1.5 py-0.5 text-[10px] font-semibold text-[#165170]"
                                     title="Hay otra variable con el mismo nombre en otra dimensión"
                                   >
                                     duplicado · {v.dimensionLabel}
