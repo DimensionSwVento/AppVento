@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useVariables } from "../../Utils/contexts/VariablesContext";
 import { useAprincipal } from "../../Utils/contexts/AccionPrincipalContext";
 import {
@@ -397,12 +398,16 @@ export function InfoPopover({
   const bg = colorForVariable(variable.id);
   const detalle = variableDetail(variable);
 
-  return (
+  // Portal a <body>: la subpágina (overflow-y-auto + backdrop-blur = ancestro con
+  // filter) ANCLABA/RECORTABA el popover. Con portal + `fixed` sale del contenedor
+  // y flota sobre toda la vista (igual que ConfirmDialog).
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div
       id="selected-vars-info"
       ref={ref}
       role="tooltip"
-      className="absolute bottom-4 left-4 z-20 w-[36rem] max-w-[calc(100%-2rem)] rounded-lg bg-white shadow-xl ring-1 ring-black/5"
+      className="fixed bottom-4 left-4 z-[80] w-[36rem] max-w-[calc(100%-2rem)] rounded-lg bg-white shadow-xl ring-1 ring-black/5"
     >
       <header className="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
         <h3 className="text-sm font-bold text-[#383838]">
@@ -575,7 +580,8 @@ export function InfoPopover({
           </button>
         </footer>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
