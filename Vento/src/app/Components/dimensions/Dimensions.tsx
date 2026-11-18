@@ -180,9 +180,10 @@ export default function Dimensions() {
                 </li>
                 <li>
                   <span className="font-semibold text-violet-700">● Informativas:</span>{" "}
-                  complementan el análisis. Puedes incluirlas en el informe y visualizar
-                  algunas en el mapa; también activar las proyecciones económicas y el
-                  marco normativo.
+                  tú eliges cuáles analizar. No <strong>puntúan</strong>: aportan contexto
+                  y <strong>no modifican el índice de idoneidad</strong>. Puedes incluirlas
+                  en el informe y visualizar algunas en el mapa; también activar las
+                  proyecciones económicas y el marco normativo.
                 </li>
                 <li>
                   <span className="font-semibold text-red-700">● Excluyentes:</span>{" "}

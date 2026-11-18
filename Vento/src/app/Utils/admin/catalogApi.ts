@@ -523,11 +523,22 @@ export async function hydrateCatalog(): Promise<void> {
     fetchVariables("modelo"),
     fetchVariables("informativa"),
   ]);
+  // Las variables ECONÓMICAS (proyecciones macro, dimensión macroeconómica / master_id
+  // ECO-*) son INFORMATIVAS (no puntúan). Si una ingesta vieja las clasificó como
+  // "modelo", aquí se re-clasifican para que NO salgan como del modelo ni obligatorias
+  // (arregla prod sin re-ingerir). Ver metadata_ingest (_menu_tipo) para el fix de raíz.
+  const isEcon = (v: AdminVariable) =>
+    v.dimension === "macroeconomica" || (v.masterId || "").toUpperCase().startsWith("ECO");
+  const econAsInf = modelo
+    .filter(isEcon)
+    .map((v) => ({ ...v, tipo: "informativa" as VariableTipo, noCalculo: true }));
+  const modeloReal = modelo.filter((v) => !isEcon(v));
+  const infReal = [...inf, ...econAsInf];
   // Backend = catálogo VIVO del DB: reconstruye la lista (agrega las nuevas, quita
   // las que ya no están) → NADA hardcodeado se consume. Modular: si a futuro suben
   // más variables en la máster, aparecen solas. (Si el DB viniera vacío no
   // reemplaza — se llena al subir la máster.)
-  replaceCatalogFromDb(modelo.map(buildVariableFromDb), inf.map(buildVariableFromDb));
+  replaceCatalogFromDb(modeloReal.map(buildVariableFromDb), infReal.map(buildVariableFromDb));
   const all = [...modelo, ...inf];
   applyDbWeights(
     all.map((v) => ({ id: v.id, polaridad: v.polaridad, peso: v.peso })),
