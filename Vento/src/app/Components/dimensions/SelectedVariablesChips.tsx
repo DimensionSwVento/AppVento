@@ -407,7 +407,7 @@ export function InfoPopover({
       id="selected-vars-info"
       ref={ref}
       role="tooltip"
-      className="fixed bottom-4 left-4 z-[80] w-[36rem] max-w-[calc(100%-2rem)] rounded-lg bg-white shadow-xl ring-1 ring-black/5"
+      className="fixed right-4 top-16 md:top-auto md:bottom-4 z-[80] w-[36rem] max-w-[calc(100%-2rem)] rounded-lg bg-white shadow-xl ring-1 ring-black/5"
     >
       <header className="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
         <h3 className="text-sm font-bold text-[#383838]">
