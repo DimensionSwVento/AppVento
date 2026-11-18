@@ -205,6 +205,7 @@ export default function AdminBundlePage() {
     async (r: string, chunkPlan: ChunkPlan) => {
       setApplying(true);
       setIngestBusy(false);
+      setBgStarted(false); // F-04: no mezclar con el aviso de "2º plano iniciada"
       setResult(null);
       setChunkLog([]);
       setProgress({ done: 0, total: chunkPlan.total_rows });
@@ -292,6 +293,12 @@ export default function AdminBundlePage() {
   const runBackground = useCallback(async () => {
     const r = root.trim();
     if (!r) return;
+    // F-04: limpiar el estado de la ingesta CLÁSICA (en-pestaña) para que su banner
+    // "Ingesta completada" y su barra "Guardando…%" no coexistan con la barra global
+    // del 2º plano (se contradecían). El progreso del 2º plano lo muestra solo la barra.
+    setResult(null);
+    setProgress(null);
+    setChunkLog([]);
     try {
       await startBackground(r, emplazamiento);
       setBgStarted(true);

@@ -161,6 +161,21 @@ export default function AdminVariablesPage() {
             </div>
           )}
 
+          {/* P-01: las variables del modelo salen de la máster ingerida; sin datos
+              quedan "sin título". Explica qué hacer para completarlas. */}
+          {tab === "modelo" && vars.some((v) => !v.label?.trim()) && (
+            <div className="mb-3 flex items-start gap-2 rounded-lg border-l-4 border-[#165170] bg-[#cce1ee]/40 px-3 py-2 text-[12px] leading-snug text-[#165170]">
+              <span aria-hidden="true">ℹ️</span>
+              <span>
+                Algunas variables del modelo aparecen <b>sin título</b>: todavía no tienen
+                datos/metadatos cargados. Las variables del modelo se completan al{" "}
+                <b>ingerir la máster</b> (Admin → Subir máster). Hasta entonces no se pueden
+                editar del todo. Vincula su <code>master_id</code> o ingiere los datos para
+                completarlas.
+              </span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
             {/* Tabla */}
             <div className="overflow-hidden rounded-2xl border border-gray-100 shadow-sm">
@@ -223,7 +238,10 @@ export default function AdminVariablesPage() {
                             </span>
                             <div className="min-w-0">
                               <p className="flex flex-wrap items-center gap-1.5 font-medium text-gray-800">
-                                {v.label}
+                                {/* P-01: una variable del modelo sin datos/metadatos queda sin label. */}
+                                {v.label?.trim() || (
+                                  <span className="italic text-gray-400">Sin título (sin datos)</span>
+                                )}
                                 {/* F-02: marca de nombre duplicado + su dimensión para distinguir. */}
                                 {dupLabels.has(normLabel(v.label)) && (
                                   <span
