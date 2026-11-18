@@ -543,6 +543,15 @@ export function patchCatalogVariable(id: string, patch: Partial<Variable>): void
   if (v) Object.assign(v, patch);
 }
 
+/** Quita una variable del catálogo en memoria (tras borrarla en BD) → desaparece
+ *  del mapa/menú sin esperar un re-hydrate completo. */
+export function removeCatalogVariable(id: string): void {
+  for (const arr of [VARIABLES, OPTIONAL_VARIABLES]) {
+    const i = arr.findIndex((v) => v.id === id);
+    if (i >= 0) arr.splice(i, 1);
+  }
+}
+
 /**
  * ¿La variable aplica a la naturaleza (mar/tierra) de la selección actual?
  * Sin `aplicaEn` → aplica a ambos. Con selección "mixta"/"vacia" no se filtra

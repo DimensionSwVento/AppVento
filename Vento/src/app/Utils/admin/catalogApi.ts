@@ -18,6 +18,7 @@ import {
   isExcluyente,
   replaceCatalogFromDb,
   patchCatalogVariable,
+  removeCatalogVariable,
   iconForVariable,
   requiredForVariable,
   aplicaEnForVariable,
@@ -624,10 +625,14 @@ export async function updateVariable(
 export async function deleteVariable(id: string): Promise<void> {
   if (USE_BACKEND) {
     await api(`/variables/${id}`, { method: "DELETE" });
+    // También la quitamos del CATÁLOGO en memoria (mapa/menú) → desaparece al
+    // instante, sin esperar un re-hydrate (back ya borró su metadata relacionada).
+    removeCatalogVariable(id);
     return;
   }
-  // Template: quita del store solo si es informativa (protege las del modelo).
+  // Template: quita del store (solo informativa; protege las del modelo) y del catálogo.
   variablesStore = variablesStore.filter((v) => !(v.id === id && v.tipo !== "modelo"));
+  removeCatalogVariable(id);
 }
 
 /** Actualiza el dataset asociado a una variable (nueva versión/carga). */
