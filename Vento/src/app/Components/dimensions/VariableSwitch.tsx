@@ -89,8 +89,9 @@ export default function VariableSwitch({
               </span>
             )}
           </p>
-          {/* US04-AC2 — ℹ con definición + polaridad (suma/resta idoneidad). */}
-          <VariableTooltip variable={variable} />
+          {/* ℹ → abre el DETALLE completo (fuente/origen), el mismo que daba el panel
+              de variables seleccionadas. Si no hay onOpenDetail, cae al popover chico. */}
+          <VariableTooltip variable={variable} onOpenDetail={onOpenDetail} />
         </div>
         <p className="text-[11px] text-gray-500 mt-0.5 leading-tight">
           {dbField(variable.description)}
