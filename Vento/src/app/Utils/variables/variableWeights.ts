@@ -122,6 +122,17 @@ export function applyDbWeights(
 }
 
 /**
+ * Actualiza EN VIVO el peso signado de UNA variable (tras editar peso/polaridad en
+ * admin) sin pisar el resto del mapa → el indicador "Suma/Resta/No aporta" cambia al
+ * instante, sin recargar. Crea el mapa de BD si aún no se hidrató. El peso lo define
+ * el ADMIN (no la máster); por eso se persiste en `catalog_variable` y se refleja aquí.
+ */
+export function patchDbWeight(id: string, polaridad?: number, peso?: number): void {
+  if (typeof polaridad !== "number" || typeof peso !== "number") return;
+  dbWeights = { ...(dbWeights ?? {}), [id]: polaridad * peso };
+}
+
+/**
  * Devuelve el peso signado para una variable. Prefiere el valor de BD si se
  * hidrató. En modo backend NO cae al template (decisión: sin valores falsos con
  * el backend prendido) → devuelve 0 si BD no lo trae. Solo en modo template usa

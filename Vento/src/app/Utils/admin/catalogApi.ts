@@ -34,7 +34,7 @@ import {
   ECONOMIC_SCENARIOS,
   PROJECTION_HORIZONS,
 } from "../economic/economicScenarios";
-import { applyDbWeights } from "../variables/variableWeights";
+import { applyDbWeights, patchDbWeight } from "../variables/variableWeights";
 import {
   CALC_SUMMARY_DEFAULTS,
   REPORT_CONTENT_DEFAULTS,
@@ -605,6 +605,9 @@ export async function updateVariable(
     // autoritativa, para que el cambio de enMapa/método/icono se vea al instante
     // sin esperar a un re-hydrate completo. Simétrico a la cache de template.
     patchCatalogVariable(id, buildVariableFromDb(updated));
+    // Reflejo INMEDIATO del peso (admin lo define, no la máster): actualiza el peso
+    // signado en vivo → el indicador "Suma/Resta/No aporta" cambia sin recargar.
+    patchDbWeight(id, updated.polaridad, updated.peso);
     return updated;
   }
   variablesStore = variablesStore.map((v) =>
