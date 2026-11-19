@@ -515,9 +515,10 @@ function DetailPanel({
       </div>
       <p className="mb-3 text-xs text-gray-500">{v.descripcion}</p>
       <Row k="Dimensión" val={v.dimensionLabel} />
-      {v.tipo === "modelo" && (
+      {/* Muestra el peso si la variable PUNTÚA (modelo, o informativa que puntúa). */}
+      {(v.tipo === "modelo" || !v.noCalculo) && (
         <Row
-          k="Peso (modelo)"
+          k="Peso en el índice"
           val={`${(v.peso ?? 0).toString()} · ${
             (v.polaridad ?? 1) > 0 ? "suma" : (v.polaridad ?? 1) < 0 ? "resta" : "no aporta"
           }`}
@@ -593,6 +594,9 @@ function EditVarModal({
   const [mapKind, setMapKind] = useState<MapKind>(v.mapKind ?? "area");
   const [saving, setSaving] = useState(false);
   const esModelo = v.tipo === "modelo";
+  // ¿PUNTÚA en el índice? Es INDEPENDIENTE del tipo: una informativa también puede
+  // puntuar (aporta al índice). `noCalculo` = NO puntúa. Las del modelo siempre puntúan.
+  const [puntua, setPuntua] = useState(esModelo || !v.noCalculo);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -602,7 +606,9 @@ function EditVarModal({
         masterId: masterId.trim() || "NA",
         descripcion, fuente, unidad, rango, enMapa, enMenu, excluyente,
         metodoCalculo, iconKey, mapKind,
-        ...(esModelo ? { peso, polaridad } : {}),
+        // El modelo siempre puntúa (no se puede apagar); informativas opt-in.
+        noCalculo: esModelo ? false : !puntua,
+        ...(puntua ? { peso, polaridad } : {}),
       });
       toast.success("Detalle actualizado");
       onSaved();
@@ -616,12 +622,14 @@ function EditVarModal({
   return (
     <ModalShell onClose={onClose} title={`Editar detalle — ${v.label}`}>
       <form onSubmit={submit}>
-        {/* M-06: aclarar que en informativas los campos son SOLO descriptivos (no
-            puntúan) → no hay peso/polaridad (ya ocultos) y unidad/rango son contexto. */}
+        {/* M-06 (reconciliado): informativa = querés info de ella. Puntuar es
+            INDEPENDIENTE: muchas no puntúan, pero algunas sí → el peso es opcional,
+            se habilita con el switch "¿Puntúa en el índice?". */}
         {!esModelo && (
           <p className="mb-3 rounded-md bg-[#cce1ee]/40 px-3 py-2 text-[11px] leading-snug text-[#165170]">
-            ℹ️ <b>Variable informativa</b>: no participa en el cálculo del índice de idoneidad.
-            Los campos de abajo son <b>solo descriptivos</b> (contexto); no tiene peso ni polaridad.
+            ℹ️ <b>Variable informativa</b>: aporta contexto. Si además <b>puntúa</b> en el
+            índice de idoneidad, prende <b>«¿Puntúa en el índice?»</b> y define su peso y
+            polaridad (abajo). Si no, déjala solo informativa.
           </p>
         )}
         <Field label="Código de la máster (master_id)">
@@ -719,9 +727,23 @@ function EditVarModal({
             <input value={rango} onChange={(e) => setRango(e.target.value)} className={inputCls} />
           </Field>
         </div>
-        {/* Pesos del modelo (solo MODELO): magnitud + polaridad. Editables aquí
-            porque la ruta BD↔API ya existe; el WLC usa peso×polaridad (#2A). */}
-        {esModelo && (
+        {/* ¿PUNTÚA en el índice? Independiente del tipo: una informativa también puede
+            puntuar. El modelo siempre puntúa (switch bloqueado on). */}
+        <div className="mb-2 pt-1">
+          <Check
+            label="¿Puntúa en el índice de idoneidad?"
+            checked={puntua}
+            onChange={() => !esModelo && setPuntua((b) => !b)}
+          />
+          {esModelo && (
+            <span className="ml-6 text-[10px] text-gray-400">
+              Las del modelo siempre puntúan.
+            </span>
+          )}
+        </div>
+        {/* Peso + polaridad: solo si PUNTÚA (modelo o informativa que puntúa). El peso
+            lo define el admin (no la máster); el WLC usa peso×polaridad. */}
+        {puntua && (
           <div className="mb-1 grid grid-cols-2 gap-3">
             <Field label="Peso (magnitud ≥ 0)">
               <input
