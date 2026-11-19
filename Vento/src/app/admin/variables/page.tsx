@@ -11,6 +11,7 @@ import {
   updateDataset,
   updateVariable,
   deleteVariable,
+  uploadVariableIcon,
   type AdminVariable,
   type VariableTipo,
 } from "../../Utils/admin/catalogApi";
@@ -593,7 +594,27 @@ function EditVarModal({
   // Método de visualización en el mapa (solo aplica si "En mapa").
   const [mapKind, setMapKind] = useState<MapKind>(v.mapKind ?? "area");
   const [saving, setSaving] = useState(false);
+  const [uploadingIcon, setUploadingIcon] = useState(false);
   const esModelo = v.tipo === "modelo";
+
+  // Subir una IMAGEN como ícono (opción B): se guarda en el backend y el iconKey
+  // apunta a ella (img:/api/catalog/icons/{id}). Se refleja al instante en el preview.
+  const onPickIconImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // permite re-subir el mismo archivo
+    if (!file) return;
+    setUploadingIcon(true);
+    try {
+      const { iconKey: newKey } = await uploadVariableIcon(v.id, file);
+      // cache-bust para que el <img> recargue la imagen nueva en la misma URL
+      setIconKey(`${newKey}?t=${Date.now()}`);
+      toast.success("Imagen de ícono subida");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo subir la imagen");
+    } finally {
+      setUploadingIcon(false);
+    }
+  };
   // ¿PUNTÚA en el índice? Es INDEPENDIENTE del tipo: una informativa también puede
   // puntuar (aporta al índice). `noCalculo` = NO puntúa. Las del modelo siempre puntúan.
   const [puntua, setPuntua] = useState(esModelo || !v.noCalculo);
@@ -689,7 +710,9 @@ function EditVarModal({
               className={inputCls}
             >
               {!MAP_ICON_CHOICES.includes(iconKey) && (
-                <option value="">{iconKey} (actual)</option>
+                <option value="">
+                  {iconKey.startsWith("img:") ? "Imagen subida (actual)" : `${iconKey} (actual)`}
+                </option>
               )}
               {MAP_ICON_CHOICES.map((k) => (
                 <option key={k} value={k}>
@@ -703,9 +726,24 @@ function EditVarModal({
               title="Asignar un ícono aleatorio"
               className="shrink-0 rounded-md border border-[#165170ff] px-3 py-2 text-sm font-semibold text-[#165170ff] hover:bg-[#cce1eeff]/40"
             >
-              🎲 Aleatorio
+              🎲
             </button>
+            {/* Opción B: subir una IMAGEN como ícono (se guarda en el backend). */}
+            <label className="shrink-0 cursor-pointer rounded-md border border-[#165170ff] px-3 py-2 text-sm font-semibold text-[#165170ff] hover:bg-[#cce1eeff]/40">
+              {uploadingIcon ? "Subiendo…" : "🖼 Subir imagen"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif"
+                className="hidden"
+                disabled={uploadingIcon}
+                onChange={onPickIconImage}
+              />
+            </label>
           </div>
+          <p className="mt-1 text-[11px] leading-snug text-gray-500">
+            Elige un ícono de la lista, o <b>sube una imagen</b> (PNG/JPG/SVG/WEBP, máx. 200 KB).
+            La imagen se guarda en el servidor y se usa como ícono de la variable.
+          </p>
         </Field>
         <Field label="Método en el mapa (aplica si «En mapa»)">
           <select

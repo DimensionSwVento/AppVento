@@ -51,6 +51,15 @@ export function IconByKey({
   iconKey,
   ...svgProps
 }: { iconKey: string } & SVGProps<SVGSVGElement>) {
+  // Ícono en IMAGEN subido por admin (opción B): `img:<url>` → <img> (no SVG).
+  if (iconKey?.startsWith("img:")) {
+    return createElement("img", {
+      src: iconKey.slice(4),
+      alt: "",
+      className: (svgProps.className as string) ?? "",
+      style: { objectFit: "contain" },
+    });
+  }
   return createElement(getIconByKey(iconKey), svgProps);
 }
 
