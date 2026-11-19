@@ -11,7 +11,6 @@ import {
   updateDataset,
   updateVariable,
   deleteVariable,
-  uploadVariableIcon,
   type AdminVariable,
   type VariableTipo,
 } from "../../Utils/admin/catalogApi";
@@ -19,7 +18,7 @@ import ConfirmDialog from "../../Components/ui/ConfirmDialog";
 import { DIMENSIONS, iconForVariable, type MapKind } from "../../Utils/variables/variablesCatalog";
 import {
   IconByKey,
-  MAP_ICON_CHOICES,
+  LUCIDE_ICON_NAMES,
   randomMapIconKey,
 } from "../../Utils/variables/variableIcons";
 import { colorHexForVariable } from "../../Utils/variables/dimensionColors";
@@ -594,27 +593,18 @@ function EditVarModal({
   // Método de visualización en el mapa (solo aplica si "En mapa").
   const [mapKind, setMapKind] = useState<MapKind>(v.mapKind ?? "area");
   const [saving, setSaving] = useState(false);
-  const [uploadingIcon, setUploadingIcon] = useState(false);
+  // Buscador de íconos LUCIDE (librería): el admin escribe y elige un ícono bueno y
+  // consistente para la variable (sin dibujarlos a mano ni subir imágenes).
+  const [iconQuery, setIconQuery] = useState("");
   const esModelo = v.tipo === "modelo";
 
-  // Subir una IMAGEN como ícono (opción B): se guarda en el backend y el iconKey
-  // apunta a ella (img:/api/catalog/icons/{id}). Se refleja al instante en el preview.
-  const onPickIconImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // permite re-subir el mismo archivo
-    if (!file) return;
-    setUploadingIcon(true);
-    try {
-      const { iconKey: newKey } = await uploadVariableIcon(v.id, file);
-      // cache-bust para que el <img> recargue la imagen nueva en la misma URL
-      setIconKey(`${newKey}?t=${Date.now()}`);
-      toast.success("Imagen de ícono subida");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo subir la imagen");
-    } finally {
-      setUploadingIcon(false);
-    }
-  };
+  const iconMatches = (() => {
+    const q = iconQuery.trim().toLowerCase();
+    const base = q
+      ? LUCIDE_ICON_NAMES.filter((n) => n.toLowerCase().includes(q))
+      : LUCIDE_ICON_NAMES;
+    return base.slice(0, 60); // cap para no renderizar ~1.500 a la vez
+  })();
   // ¿PUNTÚA en el índice? Es INDEPENDIENTE del tipo: una informativa también puede
   // puntuar (aporta al índice). `noCalculo` = NO puntúa. Las del modelo siempre puntúan.
   const [puntua, setPuntua] = useState(esModelo || !v.noCalculo);
@@ -696,7 +686,7 @@ function EditVarModal({
             className={inputCls}
           />
         </Field>
-        <Field label="Ícono de la capa de mapa">
+        <Field label="Ícono de la capa de mapa (librería lucide)">
           <div className="mt-1 flex items-center gap-2">
             <span
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#165170ff] text-white"
@@ -704,45 +694,51 @@ function EditVarModal({
             >
               <IconByKey iconKey={iconKey} className="h-5 w-5" strokeWidth={2.2} />
             </span>
-            <select
-              value={MAP_ICON_CHOICES.includes(iconKey) ? iconKey : ""}
-              onChange={(e) => setIconKey(e.target.value)}
+            <input
+              type="text"
+              value={iconQuery}
+              onChange={(e) => setIconQuery(e.target.value)}
+              placeholder="Buscar ícono… (ej. wind, factory, fish, leaf)"
               className={inputCls}
-            >
-              {!MAP_ICON_CHOICES.includes(iconKey) && (
-                <option value="">
-                  {iconKey.startsWith("img:") ? "Imagen subida (actual)" : `${iconKey} (actual)`}
-                </option>
-              )}
-              {MAP_ICON_CHOICES.map((k) => (
-                <option key={k} value={k}>
-                  {k.replace("lucide:", "")}
-                </option>
-              ))}
-            </select>
+            />
             <button
               type="button"
               onClick={() => setIconKey(randomMapIconKey())}
-              title="Asignar un ícono aleatorio"
+              title="Asignar un ícono al azar"
               className="shrink-0 rounded-md border border-[#165170ff] px-3 py-2 text-sm font-semibold text-[#165170ff] hover:bg-[#cce1eeff]/40"
             >
               🎲
             </button>
-            {/* Opción B: subir una IMAGEN como ícono (se guarda en el backend). */}
-            <label className="shrink-0 cursor-pointer rounded-md border border-[#165170ff] px-3 py-2 text-sm font-semibold text-[#165170ff] hover:bg-[#cce1eeff]/40">
-              {uploadingIcon ? "Subiendo…" : "🖼 Subir imagen"}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif"
-                className="hidden"
-                disabled={uploadingIcon}
-                onChange={onPickIconImage}
-              />
-            </label>
+          </div>
+          {/* Grid de resultados lucide (clic para elegir). Solo librería: íconos
+              consistentes y legibles, sin dibujarlos a mano ni subir imágenes. */}
+          <div className="mt-2 grid max-h-40 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-gray-100 p-2">
+            {iconMatches.map((name) => {
+              const key = `lucide:${name}`;
+              const active = key === iconKey;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setIconKey(key)}
+                  title={name}
+                  className={`flex h-8 w-8 items-center justify-center rounded ${
+                    active ? "bg-[#165170] text-white" : "text-gray-600 hover:bg-[#cce1ee]/50"
+                  }`}
+                >
+                  <IconByKey iconKey={key} className="h-4 w-4" strokeWidth={2.2} />
+                </button>
+              );
+            })}
+            {iconMatches.length === 0 && (
+              <span className="col-span-8 py-2 text-center text-[11px] text-gray-400">
+                Sin coincidencias.
+              </span>
+            )}
           </div>
           <p className="mt-1 text-[11px] leading-snug text-gray-500">
-            Elige un ícono de la lista, o <b>sube una imagen</b> (PNG/JPG/SVG/WEBP, máx. 200 KB).
-            La imagen se guarda en el servidor y se usa como ícono de la variable.
+            Elegí un ícono de <b>lucide</b> (buscá por nombre en inglés). Todos son de
+            librería → consistentes y legibles.
           </p>
         </Field>
         <Field label="Método en el mapa (aplica si «En mapa»)">

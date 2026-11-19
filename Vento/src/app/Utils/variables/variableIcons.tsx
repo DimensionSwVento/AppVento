@@ -51,15 +51,6 @@ export function IconByKey({
   iconKey,
   ...svgProps
 }: { iconKey: string } & SVGProps<SVGSVGElement>) {
-  // Ícono en IMAGEN subido por admin (opción B): `img:<url>` → <img> (no SVG).
-  if (iconKey?.startsWith("img:")) {
-    return createElement("img", {
-      src: iconKey.slice(4),
-      alt: "",
-      className: (svgProps.className as string) ?? "",
-      style: { objectFit: "contain" },
-    });
-  }
   return createElement(getIconByKey(iconKey), svgProps);
 }
 
@@ -67,6 +58,16 @@ export function IconByKey({
  * Íconos que el admin puede asignar a la CAPA DE MAPA de una variable. Todos son
  * `lucide` (existen en la librería); si alguno no se resolviera, cae al fallback.
  */
+/**
+ * TODOS los nombres de ícono de lucide (PascalCase), para el BUSCADOR del admin →
+ * cualquier variable puede usar un ícono de LIBRERÍA (consistente), sin dibujarlos a
+ * mano ni subir imágenes. Se filtran los alias `*Icon` y exportaciones que no son
+ * íconos (createLucideIcon, icons…, por el regex PascalCase).
+ */
+export const LUCIDE_ICON_NAMES: readonly string[] = Object.keys(lucide)
+  .filter((k) => /^[A-Z][A-Za-z0-9]+$/.test(k) && !k.endsWith("Icon") && k !== "Icon")
+  .sort();
+
 export const MAP_ICON_CHOICES: readonly string[] = [
   "lucide:MapPin", "lucide:Leaf", "lucide:Droplet", "lucide:Fish", "lucide:Bird",
   "lucide:TreePine", "lucide:Mountain", "lucide:Waves", "lucide:Wind", "lucide:Zap",

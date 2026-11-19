@@ -303,25 +303,6 @@ export async function uploadMetadata(file: File): Promise<{ path: string; filena
   return res.json();
 }
 
-/** Sube una IMAGEN como ícono de una variable (opción B: archivo en BD). Devuelve el
- *  nuevo `iconKey` (img:/api/catalog/icons/{id}). Raw fetch: multipart con boundary. */
-export async function uploadVariableIcon(
-  id: string,
-  file: File,
-): Promise<{ iconKey: string }> {
-  const fd = new FormData();
-  fd.append("file", file);
-  const res = await fetch(`${BASE}/variables/${encodeURIComponent(id)}/icon`, {
-    method: "POST",
-    body: fd,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new ApiError(err.detail || err.error || `Error ${res.status}`, res.status);
-  }
-  return res.json();
-}
-
 /** Clasifica las columnas del doc (qué se mapea / qué se omite). `name` = nombre
  *  original del archivo (para nombrar el panel de un CSV económico). */
 export async function planMetadata(
