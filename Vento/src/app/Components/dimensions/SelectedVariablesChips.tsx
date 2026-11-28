@@ -537,6 +537,17 @@ export function InfoPopover({
                   </a>
                 </p>
               )}
+              {/* B10: período (rango temporal) y cobertura (alcance espacial). */}
+              {variable.periodo && (
+                <p className="mt-2 text-[11px] text-gray-500">
+                  Período: <span className="text-gray-700">{variable.periodo}</span>
+                </p>
+              )}
+              {variable.cobertura && (
+                <p className="mt-1 text-[11px] text-gray-500">
+                  Cobertura: <span className="text-gray-700">{variable.cobertura}</span>
+                </p>
+              )}
               <p className="mt-3 text-[11px] text-gray-500">
                 Código de la variable:{" "}
                 <span className="font-mono text-gray-700">

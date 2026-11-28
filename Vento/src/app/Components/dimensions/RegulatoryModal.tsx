@@ -138,36 +138,50 @@ export default function RegulatoryModal({ onClose }: { onClose: () => void }) {
                 )}
               </div>
 
-              {/* Normas aplicables */}
+              {/* Normas aplicables — H20: AGRUPADAS por categoría (sub-dimensión
+                  Regulación-*), sin las definiciones, para quitar el scroll infinito. */}
               <p className="mt-4 mb-1.5 text-xs font-semibold text-gray-700">
                 Normas aplicables al proyecto
               </p>
-              <ul className="flex flex-col gap-1">
-                {normas.map((n) => {
-                  const m = NORMA_ESTADO_META[n.estado];
-                  return (
-                    <li
-                      key={n.id}
-                      className="flex items-start justify-between gap-2 border-b border-gray-100 pb-1.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-[12px] font-semibold text-gray-800">
-                          {n.nombre}
-                        </p>
-                        <p className="text-[10px] leading-snug text-gray-500">
-                          {n.descripcion}
-                        </p>
-                      </div>
-                      <span
-                        className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold"
-                        style={{ backgroundColor: m.bg, color: m.color }}
-                      >
-                        {m.label}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
+              {(() => {
+                const groups = new Map<string, Norma[]>();
+                for (const n of normas) {
+                  const key = n.categoria?.trim() || "Otras";
+                  const arr = groups.get(key) ?? [];
+                  arr.push(n);
+                  groups.set(key, arr);
+                }
+                return [...groups.entries()].map(([cat, list]) => (
+                  <div key={cat} className="mt-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-[#165170ff]">
+                      {cat} <span className="font-normal text-gray-400">({list.length})</span>
+                    </p>
+                    <ul className="mt-1 flex flex-col gap-1">
+                      {list.map((n) => {
+                        const m = NORMA_ESTADO_META[n.estado];
+                        return (
+                          <li
+                            key={n.id}
+                            className="flex items-start justify-between gap-2 border-b border-gray-100 pb-1.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[12px] font-semibold text-gray-800">
+                                {n.nombre}
+                              </p>
+                            </div>
+                            <span
+                              className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold"
+                              style={{ backgroundColor: m.bg, color: m.color }}
+                            >
+                              {m.label}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ));
+              })()}
 
               {/* Autoridades + info normativa */}
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">

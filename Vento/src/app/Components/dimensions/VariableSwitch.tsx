@@ -4,7 +4,6 @@ import { useVariables } from "../../Utils/contexts/VariablesContext";
 import { colorForVariable } from "../../Utils/variables/dimensionColors";
 import { VariableIcon } from "../../Utils/variables/variableIcons";
 import VariableTooltip from "./VariableTooltip";
-import { dbField } from "../../Utils/audit";
 import type { Variable } from "../../Utils/variables/variablesCatalog";
 
 /**
@@ -93,9 +92,8 @@ export default function VariableSwitch({
               de variables seleccionadas. Si no hay onOpenDetail, cae al popover chico. */}
           <VariableTooltip variable={variable} onOpenDetail={onOpenDetail} />
         </div>
-        <p className="text-[11px] text-gray-500 mt-0.5 leading-tight">
-          {dbField(variable.description)}
-        </p>
+        {/* H9: la "primera definición" (descripción inline) se quitó — queda SOLO en
+            el detalle (clic en el nombre o en la ℹ) para reducir ruido visual. */}
       </div>
       <span
         aria-hidden="true"
