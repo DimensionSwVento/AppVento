@@ -17,6 +17,7 @@ import {
   calcNumAerogeneradores,
   AEROGENERADORES,
   areaRangeForCapacity,
+  eligibleCategorias,
 } from "../../Utils/projectData";
 import { fetchTurbines } from "../../Utils/admin/catalogApi";
 import {
@@ -101,10 +102,13 @@ export default function Caracteristicas() {
             next[t.id] = {
               label: t.label,
               detail: t.detail,
-              potenciaMinMW: t.potenciaMinMW,
-              potenciaMaxMW: t.potenciaMaxMW,
-              areaPorAeroKm2: t.areaPorAeroKm2,
-              espaciamientoM: t.espaciamientoM,
+              potenciaKw: t.potenciaKw,
+              rotorDm: t.rotorDm,
+              hubHm: t.hubHm,
+              elegibMinMw: t.elegibMinMw,
+              elegibMaxMw: t.elegibMaxMw,
+              turbinasPorHex: t.turbinasPorHex,
+              maxTurbinasProyecto: t.maxTurbinasProyecto,
             };
           }
         }
@@ -116,8 +120,22 @@ export default function Caracteristicas() {
     };
   }, []);
 
-  // US04-04 — Alerta (NO bloqueante) de área vs capacidad nominal: si el área
-  // seleccionada queda fuera del rango esperado para la capacidad elegida.
+  // Categorías ELEGIBLES según la capacidad del proyecto (rangos de D. Técnica;
+  // pueden solaparse → varias válidas). Fuera de rango = deshabilitada en el selector.
+  const elegibles = useMemo(
+    () => eligibleCategorias(capacidadMW ?? 0, turbineSpecs),
+    [capacidadMW, turbineSpecs],
+  );
+  // Si la categoría elegida deja de ser elegible (cambió la capacidad), límpiala
+  // para no arrastrar una selección inválida.
+  useEffect(() => {
+    if (categoriaAerogenerador && !elegibles.includes(categoriaAerogenerador)) {
+      setCategoriaAerogenerador(null);
+    }
+  }, [elegibles, categoriaAerogenerador, setCategoriaAerogenerador]);
+
+  // US04-04 — Sugerencia (NO bloqueante, G3: en positivo) de área vs capacidad
+  // nominal: si el área queda fuera del rango recomendado para la capacidad elegida.
   // Se mantiene FUERA de `errors` para no gatear el botón "Siguiente paso".
   const areaWarning = useMemo<string | null>(() => {
     if (areaKm2 <= 0 || !isCapacityWithinRange(capacidadMW)) return null;
@@ -127,9 +145,9 @@ export default function Caracteristicas() {
       n.toLocaleString("es-CO", { maximumFractionDigits: 1 });
     const banda = `~${fmt(range.min)}–${fmt(range.max)} km²`;
     if (areaKm2 < range.min)
-      return `El área seleccionada (${fmt(areaKm2)} km²) es MENOR que la esperada para ${capacidadMW} MW (${banda}). Amplía el área o reduce la capacidad.`;
+      return `Sugerencia: para ${capacidadMW} MW el área recomendada es ${banda}. Tu selección (${fmt(areaKm2)} km²) está por debajo de ese rango; si quieres ajustarla, puedes ampliar el área o reducir la capacidad (no es obligatorio, puedes continuar).`;
     if (areaKm2 > range.max)
-      return `El área seleccionada (${fmt(areaKm2)} km²) es MAYOR que la esperada para ${capacidadMW} MW (${banda}). Reduce el área o aumenta la capacidad.`;
+      return `Sugerencia: para ${capacidadMW} MW el área recomendada es ${banda}. Tu selección (${fmt(areaKm2)} km²) está por encima de ese rango; si quieres ajustarla, puedes reducir el área o aumentar la capacidad (no es obligatorio, puedes continuar).`;
     return null;
   }, [areaKm2, capacidadMW, categoriaAerogenerador, turbineSpecs]);
 
@@ -157,12 +175,13 @@ export default function Caracteristicas() {
     prevDetectado.current = detectado;
   }, [detectado, tipoEmplazamiento, setTipoEmplazamiento]);
 
-  // #12: Nº de aerogeneradores se DERIVA de categoría + área (ya no manual).
+  // Nº de aerogeneradores se DERIVA de la CAPACIDAD nominal + categoría (lineamiento
+  // D. Técnica: ceil(capacidad ÷ potencia por turbina), con el tope del tipo).
   useEffect(() => {
     setNumAerogeneradores(
-      calcNumAerogeneradores(areaKm2, categoriaAerogenerador, turbineSpecs),
+      calcNumAerogeneradores(capacidadMW ?? 0, categoriaAerogenerador, turbineSpecs),
     );
-  }, [areaKm2, categoriaAerogenerador, setNumAerogeneradores, turbineSpecs]);
+  }, [capacidadMW, categoriaAerogenerador, setNumAerogeneradores, turbineSpecs]);
 
   return (
     <div className="flex h-full flex-col">
@@ -197,11 +216,20 @@ export default function Caracteristicas() {
           categoria={categoriaAerogenerador}
           onCategoriaChange={setCategoriaAerogenerador}
           categoriaError={errors.categoriaAerogenerador}
-          categorias={(["S", "M", "L"] as const).map((id) => ({
-            id,
-            label: turbineSpecs[id].label,
-            detail: turbineSpecs[id].detail,
-          }))}
+          categorias={(["S", "M", "L"] as const).map((id) => {
+            const s = turbineSpecs[id];
+            return {
+              id,
+              label: s.label,
+              detail: s.detail,
+              // Rango de capacidad de proyecto elegible (D. Técnica).
+              rango:
+                s.elegibMaxMw === 0
+                  ? `Proyectos ≥ ${s.elegibMinMw} MW`
+                  : `Proyectos ${s.elegibMinMw}–${s.elegibMaxMw} MW`,
+              disabled: !elegibles.includes(id),
+            };
+          })}
         />
       </div>
 
@@ -367,7 +395,7 @@ function CapacidadSection({
       {areaWarning && (
         <div
           role="status"
-          className="mt-3 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800"
+          className="mt-3 flex items-start gap-2 rounded-md border border-[#cce1ee] bg-[#cce1ee]/40 px-3 py-2 text-[11px] leading-snug text-[#165170]"
         >
           <svg
             className="mt-[1px] h-3.5 w-3.5 shrink-0"
@@ -377,11 +405,8 @@ function CapacidadSection({
             strokeWidth="2.2"
             aria-hidden="true"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
-            />
+            <circle cx="12" cy="12" r="9" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 11v5m0-8h.01" />
           </svg>
           <span>{areaWarning}</span>
         </div>
@@ -411,7 +436,13 @@ function TamañoSection({
   categoria: CategoriaAerogenerador;
   onCategoriaChange: (c: CategoriaAerogenerador) => void;
   categoriaError?: string;
-  categorias?: { id: CategoriaAerogenerador; label: string; detail: string }[];
+  categorias?: {
+    id: CategoriaAerogenerador;
+    label: string;
+    detail: string;
+    rango?: string;
+    disabled?: boolean;
+  }[];
 }) {
   return (
     <section className="mt-4 rounded-md bg-white p-4 shadow-sm">
@@ -442,17 +473,17 @@ function TamañoSection({
           Número de aerogeneradores
         </dt>
         <dd className="text-gray-700">
-          {categoria && areaKm2 > 0 ? (
+          {categoria && (numAerogeneradores ?? 0) > 0 ? (
             <span className="font-mono font-semibold text-[#165170ff]">
               {numAerogeneradores ?? 0}
             </span>
           ) : (
             <span className="italic text-gray-400">
-              Selecciona categoría y área
+              Define capacidad y categoría
             </span>
           )}
           <span className="ml-1 text-[10px] text-gray-400">
-            (calculado según categoría y área)
+            (según capacidad nominal y categoría)
           </span>
         </dd>
       </dl>
@@ -466,13 +497,19 @@ function TamañoSection({
             <button
               key={cat.id}
               type="button"
-              onClick={() => onCategoriaChange(cat.id)}
+              onClick={cat.disabled ? undefined : () => onCategoriaChange(cat.id)}
+              disabled={cat.disabled}
               aria-pressed={categoria === cat.id}
+              title={
+                cat.disabled
+                  ? "No elegible para la capacidad del proyecto"
+                  : undefined
+              }
               className={`rounded-md border px-3 py-2 text-left transition-colors ${
                 categoria === cat.id
                   ? "border-[#165170ff] bg-[#cce1eeff]/40 ring-2 ring-[#165170ff]/30"
                   : "border-gray-200 bg-white hover:bg-gray-50"
-              }`}
+              } ${cat.disabled ? "cursor-not-allowed opacity-40 hover:bg-white" : ""}`}
             >
               <span className="block font-mono text-lg font-bold text-[#165170ff]">
                 {cat.label}
@@ -481,13 +518,14 @@ function TamañoSection({
                 {cat.detail}
               </span>
               <span className="mt-1 block text-[9px] leading-tight text-gray-400">
-                {cat.id ? TIPO_AEROGENERADOR_RANGOS[cat.id] : ""}
+                {cat.rango ?? (cat.id ? TIPO_AEROGENERADOR_RANGOS[cat.id] : "")}
               </span>
             </button>
           ))}
         </div>
         <p className="mt-2 text-[10px] italic text-gray-400">
-          El número de unidades se calcula según la categoría y el área.
+          El número de unidades se calcula según la <b>capacidad nominal</b> y la categoría.
+          Solo se habilitan las categorías elegibles para esa capacidad.
         </p>
         <FieldError message={categoriaError} />
       </div>
