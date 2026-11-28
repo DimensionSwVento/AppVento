@@ -58,6 +58,16 @@ export function IconByKey({
  * Íconos que el admin puede asignar a la CAPA DE MAPA de una variable. Todos son
  * `lucide` (existen en la librería); si alguno no se resolviera, cae al fallback.
  */
+/**
+ * TODOS los nombres de ícono de lucide (PascalCase), para el BUSCADOR del admin →
+ * cualquier variable puede usar un ícono de LIBRERÍA (consistente), sin dibujarlos a
+ * mano ni subir imágenes. Se filtran los alias `*Icon` y exportaciones que no son
+ * íconos (createLucideIcon, icons…, por el regex PascalCase).
+ */
+export const LUCIDE_ICON_NAMES: readonly string[] = Object.keys(lucide)
+  .filter((k) => /^[A-Z][A-Za-z0-9]+$/.test(k) && !k.endsWith("Icon") && k !== "Icon")
+  .sort();
+
 export const MAP_ICON_CHOICES: readonly string[] = [
   "lucide:MapPin", "lucide:Leaf", "lucide:Droplet", "lucide:Fish", "lucide:Bird",
   "lucide:TreePine", "lucide:Mountain", "lucide:Waves", "lucide:Wind", "lucide:Zap",
@@ -70,4 +80,25 @@ export const MAP_ICON_CHOICES: readonly string[] = [
 /** Un `iconKey` aleatorio de la lista (botón "aleatorio" del admin). */
 export function randomMapIconKey(): string {
   return MAP_ICON_CHOICES[Math.floor(Math.random() * MAP_ICON_CHOICES.length)];
+}
+
+/**
+ * Un `iconKey` aleatorio que NO esté ya en uso (M-05: evita íconos repetidos entre
+ * variables). Prioriza la paleta `MAP_ICON_CHOICES`; si toda la paleta está tomada,
+ * busca en TODA la librería lucide; si aun así no queda ninguno libre, cae a uno al
+ * azar de la paleta (mejor repetir que no asignar nada).
+ */
+export function randomUnusedMapIconKey(used: Iterable<string>): string {
+  const taken = new Set(used);
+  const freePalette = MAP_ICON_CHOICES.filter((k) => !taken.has(k));
+  if (freePalette.length > 0) {
+    return freePalette[Math.floor(Math.random() * freePalette.length)];
+  }
+  const freeLib = LUCIDE_ICON_NAMES
+    .map((n) => `lucide:${n}`)
+    .filter((k) => !taken.has(k));
+  if (freeLib.length > 0) {
+    return freeLib[Math.floor(Math.random() * freeLib.length)];
+  }
+  return randomMapIconKey();
 }

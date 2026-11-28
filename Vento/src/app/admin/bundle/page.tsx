@@ -11,18 +11,35 @@ import {
   fetchChunkPlan,
   applyChunk,
   finalizeBundle,
+  startBackground,
   uploadBundle,
   ApiError,
   COLUMN_KINDS,
   type BundlePlan,
   type ChunkPlan,
+  type ColumnDesc,
   type PlanColumn,
 } from "../../Utils/admin/bundleApi";
+import { USE_BACKEND } from "../../Utils/projectData";
 
-const ESTADO_META: Record<PlanColumn["estado"], { label: string; cls: string }> = {
-  ok: { label: "OK", cls: "bg-emerald-100 text-emerald-700" },
-  propuesto: { label: "Propuesto", cls: "bg-blue-100 text-blue-700" },
-  pendiente: { label: "Pendiente", cls: "bg-red-100 text-red-700" },
+// label + estilo + ÍCONO (no depender solo del color, M-07) + HINT (qué hacer, M-02).
+const ESTADO_META: Record<
+  PlanColumn["estado"],
+  { label: string; cls: string; icon: string; hint: string }
+> = {
+  ok: { label: "OK", cls: "bg-emerald-100 text-emerald-700", icon: "✓", hint: "Conciliada." },
+  propuesto: {
+    label: "Propuesto",
+    cls: "bg-blue-100 text-blue-700",
+    icon: "◐",
+    hint: "Clase sugerida automáticamente — revísala y pulsa Guardar para confirmar.",
+  },
+  pendiente: {
+    label: "Pendiente",
+    cls: "bg-red-100 text-red-700",
+    icon: "⚠",
+    hint: "Completa Clase y Uso para conciliar.",
+  },
 };
 
 // Registro por LOTE (paquete) y resultado final de la ingesta por paquetes.
@@ -33,6 +50,7 @@ type ChunkRow = {
   ms: number;
   ok: boolean;
   error?: string;
+  variables?: ColumnDesc[]; // qué variables (clase + metadata) trajo el lote
 };
 type IngestResult = {
   ok: boolean;
@@ -46,6 +64,39 @@ const fmtN = new Intl.NumberFormat("es-CO");
 const fmtDur = (ms: number) =>
   ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 
+// Resumen compacto de las variables de un lote: clase (modelo/informativa/…) y si
+// a alguna variable modelo/informativa le falta metadata (fuente/unidad/descripción).
+function ChunkVariables({ vars }: { vars: ColumnDesc[] }) {
+  const modelo = vars.filter((v) => v.clase === "variable_modelo").length;
+  const inf = vars.filter((v) => v.clase === "variable_informativa").length;
+  const faltan = vars.filter((v) => v.metadata === "falta");
+  return (
+    <details className="text-[11px]">
+      <summary className="cursor-pointer text-gray-600">
+        {vars.length} var
+        {modelo > 0 ? ` · ${modelo} modelo` : ""}
+        {inf > 0 ? ` · ${inf} inf` : ""}
+        {faltan.length > 0 && (
+          <span className="ml-1 font-semibold text-amber-600">· ⚠️ {faltan.length} sin metadata</span>
+        )}
+      </summary>
+      <ul className="mt-1 space-y-0.5 pl-1">
+        {vars.map((v) => (
+          <li key={v.name} className="flex flex-wrap items-center gap-1">
+            <span className="font-mono text-gray-700">{v.label || v.name}</span>
+            <span className="rounded bg-gray-100 px-1 text-[10px] text-gray-500">{v.clase_label}</span>
+            {v.metadata === "falta" && (
+              <span className="text-[10px] text-amber-600">
+                ⚠️ falta {(v.faltan || []).join(", ")}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export default function AdminBundlePage() {
   const toast = useToast();
   const [root, setRoot] = useState("");
@@ -58,6 +109,10 @@ export default function AdminBundlePage() {
   // Otra ingesta corre en el server (candado 409): aviso persistente para que el
   // admin sepa que debe esperar a que termine antes de guardar esta máster.
   const [ingestBusy, setIngestBusy] = useState(false);
+  // Ingesta en 2º plano: popup cerrable de concurrencia (otro admin ya subiendo) y
+  // flag de "lanzada" (el progreso lo muestra la barra global del layout admin).
+  const [concurrencyMsg, setConcurrencyMsg] = useState<string | null>(null);
+  const [bgStarted, setBgStarted] = useState(false);
   // Ingesta por PAQUETES: progreso (filas), registro por lote y resultado final.
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [chunkLog, setChunkLog] = useState<ChunkRow[]>([]);
@@ -150,6 +205,7 @@ export default function AdminBundlePage() {
     async (r: string, chunkPlan: ChunkPlan) => {
       setApplying(true);
       setIngestBusy(false);
+      setBgStarted(false); // F-04: no mezclar con el aviso de "2º plano iniciada"
       setResult(null);
       setChunkLog([]);
       setProgress({ done: 0, total: chunkPlan.total_rows });
@@ -164,7 +220,7 @@ export default function AdminBundlePage() {
             const res = await applyChunk(r, ch.file, ch.row_group, emplazamiento);
             const ms = Math.round(performance.now() - cs);
             doneRows += res.processed;
-            log.push({ file: ch.file, rowGroup: ch.row_group, rows: res.processed, ms, ok: true });
+            log.push({ file: ch.file, rowGroup: ch.row_group, rows: res.processed, ms, ok: true, variables: res.variables });
           } catch (e) {
             const ms = Math.round(performance.now() - cs);
             if (e instanceof ApiError && e.status === 409) setIngestBusy(true);
@@ -231,6 +287,33 @@ export default function AdminBundlePage() {
     await runIngest(r, chunkPlan);
   }, [root, uploadedNames, toast, runIngest]);
 
+  // Ingesta en 2º PLANO (server-side): lanza el subproceso y vuelve al instante.
+  // La subida sigue aunque se cierre esta web; el progreso lo muestra la barra
+  // global (todos los admins). 409 → popup de concurrencia (otro admin ya subiendo).
+  const runBackground = useCallback(async () => {
+    const r = root.trim();
+    if (!r) return;
+    // F-04: limpiar el estado de la ingesta CLÁSICA (en-pestaña) para que su banner
+    // "Ingesta completada" y su barra "Guardando…%" no coexistan con la barra global
+    // del 2º plano (se contradecían). El progreso del 2º plano lo muestra solo la barra.
+    setResult(null);
+    setProgress(null);
+    setChunkLog([]);
+    try {
+      await startBackground(r, emplazamiento);
+      setBgStarted(true);
+      toast.success(
+        "Actualización lanzada en 2º plano. Puedes cerrar esta página: el progreso aparece en la barra superior.",
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        setConcurrencyMsg(e.message);
+      } else {
+        toast.error(e instanceof Error ? e.message : "No se pudo lanzar la ingesta");
+      }
+    }
+  }, [root, emplazamiento, toast]);
+
   // Reintenta SOLO los lotes que fallaron (idempotente por h3_index).
   const reintentarFallidos = useCallback(async () => {
     const fails = chunkLog.filter((c) => !c.ok);
@@ -245,7 +328,7 @@ export default function AdminBundlePage() {
         const res = await applyChunk(r, f.file, f.rowGroup, emplazamiento);
         byKey.set(`${f.file}#${f.rowGroup}`, {
           file: f.file, rowGroup: f.rowGroup, rows: res.processed,
-          ms: Math.round(performance.now() - cs), ok: true,
+          ms: Math.round(performance.now() - cs), ok: true, variables: res.variables,
         });
       } catch (e) {
         byKey.set(`${f.file}#${f.rowGroup}`, {
@@ -292,6 +375,34 @@ export default function AdminBundlePage() {
             reconoce para que lo confirmes, y luego los guarda. No necesitas escribir
             ninguna ruta.
           </p>
+
+          {/* MODO TEMPLATE: demo para probar la estética del flujo en 2º plano
+              (barra global, progreso, cancelar, popup) sin backend. */}
+          {!USE_BACKEND && (
+            <div className="mt-3 rounded-xl border-2 border-dashed border-[#165170]/50 bg-[#cce1ee]/20 p-3 text-[12px]">
+              <p className="mb-2 font-semibold text-[#165170]">
+                Modo template (demo visual, sin servidor)
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await startBackground("demo", emplazamiento);
+                    setBgStarted(true);
+                    toast.success("Demo lanzada — mira la barra superior (progreso, cancelar, final).");
+                  } catch (e) {
+                    if (e instanceof ApiError && e.status === 409) setConcurrencyMsg(e.message);
+                  }
+                }}
+                className="rounded-full bg-[#165170ff] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e6a8c]"
+              >
+                ▶ Probar barra de actualización en 2º plano
+              </button>
+              <span className="ml-2 text-gray-500">
+                Púlsalo dos veces para ver el popup de concurrencia.
+              </span>
+            </div>
+          )}
 
           {/* Guía rápida en carrusel + léeme */}
           <QuickGuide
@@ -483,14 +594,26 @@ export default function AdminBundlePage() {
                 <Badge label={`${plan.files.length} archivos`} cls="bg-gray-100 text-gray-700" />
               </div>
 
+              {/* M-04: leyenda de estados/colores de la tabla de columnas. */}
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gray-500">
+                <span className="font-semibold text-gray-600">Cómo leer la tabla:</span>
+                <span><span className="text-red-600">⚠ Pendiente</span> — falta elegir Clase/Uso.</span>
+                <span><span className="text-blue-600">◐ Propuesto</span> — clase sugerida, confírmala.</span>
+                <span><span className="text-emerald-600">✓ OK</span> — conciliada.</span>
+                <span className="rounded bg-amber-50 px-1.5 ring-1 ring-amber-300">Resaltado ámbar</span>
+                <span>= campo por completar antes de guardar.</span>
+              </div>
+
               {/* Columnas */}
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-gray-100 shadow-sm">
+              <div className="mt-2 overflow-x-auto rounded-2xl border border-gray-100 shadow-sm">
                 <table className="w-full min-w-[820px] text-sm">
                   <thead>
                     <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400">
                       <th className="px-4 py-3">Columna</th>
                       <th className="px-4 py-3">Tipo</th>
-                      <th className="px-4 py-3">Clase</th>
+                      <th className="px-4 py-3">
+                        Clase <span className="text-red-500" title="Obligatoria">*</span>
+                      </th>
                       <th className="px-4 py-3">Usos</th>
                       <th className="px-4 py-3">Estado</th>
                       <th className="px-4 py-3" />
@@ -526,12 +649,31 @@ export default function AdminBundlePage() {
                   </span>
                 </p>
               )}
-              <div className="mt-2 flex items-center gap-3">
+              {bgStarted && (
+                <p className="mt-2 rounded-lg border-l-4 border-emerald-400 bg-emerald-50 px-3 py-2.5 text-[12px] leading-snug text-emerald-800">
+                  <strong>Actualización en 2º plano iniciada.</strong> La ingesta corre en el
+                  servidor y sigue aunque cierres esta página. El progreso aparece en la barra
+                  superior (lo ven todos los admins).
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {/* PRIMARIO: ingesta en 2º plano (server-side, resiliente). */}
+                <button
+                  type="button"
+                  onClick={runBackground}
+                  disabled={bgStarted || pendientes > 0}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#165170ff] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1e6a8c] disabled:opacity-40"
+                  title="La subida corre en el servidor y sigue aunque cierres la web"
+                >
+                  Actualizar en 2º plano
+                </button>
+                {/* SECUNDARIO: ingesta clásica en esta pestaña (se corta si cierras la web). */}
                 <button
                   type="button"
                   onClick={aplicar}
                   disabled={applying || pendientes > 0}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#165170ff] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1e6a8c] disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#165170] px-5 py-2.5 text-sm font-semibold text-[#165170] hover:bg-[#cce1ee]/40 disabled:opacity-40"
+                  title="Ingesta en esta pestaña — no cierres la página hasta terminar"
                 >
                   {applying && (
                     <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -545,7 +687,7 @@ export default function AdminBundlePage() {
                       : progress && progress.total > 0
                         ? `Guardando… ${Math.round((progress.done / progress.total) * 100)}%`
                         : "Preparando lotes…"
-                    : "Guardar los datos"}
+                    : "Guardar en esta pestaña"}
                 </button>
                 {pendientes > 0 && (
                   <span className="text-xs text-red-600">
@@ -615,16 +757,30 @@ export default function AdminBundlePage() {
                         <th className="px-3 py-1.5 font-semibold">Archivo</th>
                         <th className="px-3 py-1.5 font-semibold">Lote</th>
                         <th className="px-3 py-1.5 font-semibold">Hex</th>
+                        <th className="px-3 py-1.5 font-semibold">Variables</th>
                         <th className="px-3 py-1.5 font-semibold">Tiempo</th>
                         <th className="px-3 py-1.5 font-semibold">Estado</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {chunkLog.map((c) => (
+                      {chunkLog.map((c, i) => {
+                        // Las variables son iguales en todos los row-groups de un
+                        // archivo → se muestran solo en el PRIMER lote de cada archivo.
+                        const firstOfFile = i === 0 || chunkLog[i - 1].file !== c.file;
+                        return (
                         <tr key={`${c.file}#${c.rowGroup}`} className="border-t border-gray-50">
                           <td className="px-3 py-1.5 font-mono text-gray-700">{c.file}</td>
                           <td className="px-3 py-1.5 text-gray-500">{c.rowGroup}</td>
                           <td className="px-3 py-1.5 text-gray-700">{fmtN.format(c.rows)}</td>
+                          <td className="px-3 py-1.5 align-top">
+                            {firstOfFile && c.variables && c.variables.length > 0 ? (
+                              <ChunkVariables vars={c.variables} />
+                            ) : (
+                              <span className="text-gray-300" title={firstOfFile ? "" : "mismo archivo"}>
+                                {firstOfFile ? "—" : "↑"}
+                              </span>
+                            )}
+                          </td>
                           <td className="px-3 py-1.5 text-gray-500">{fmtDur(c.ms)}</td>
                           <td className="px-3 py-1.5">
                             {c.ok ? (
@@ -641,15 +797,68 @@ export default function AdminBundlePage() {
                             )}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               )}
+
+              {/* Resumen de HUECOS de metadata: variables modelo/informativa que
+                  entraron pero NO tienen fuente/unidad/descripción → a completar. */}
+              {(() => {
+                const faltan = [
+                  ...new Map(
+                    chunkLog
+                      .flatMap((c) => c.variables ?? [])
+                      .filter((v) => v.metadata === "falta")
+                      .map((v) => [v.name, v] as const),
+                  ).values(),
+                ];
+                return faltan.length > 0 ? (
+                  <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                    ⚠️ {faltan.length} variable(s) con metadata faltante:{" "}
+                    {faltan.map((v) => v.label || v.name).join(", ")}. Complétala en Admin →
+                    Metadatos.
+                  </p>
+                ) : null;
+              })()}
             </section>
           )}
         </div>
       </div>
+
+      {/* Popup CERRABLE de concurrencia: otro admin ya tiene una actualización en
+          curso (guard server-side 409). No se puede lanzar otra hasta que termine. */}
+      {concurrencyMsg && (
+        <div
+          className="fixed inset-0 z-[96] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setConcurrencyMsg(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="flex items-center gap-2 text-base font-bold text-[#165170ff]">
+              ⏳ Actualización en curso
+            </h3>
+            <p className="mt-2 text-[13px] leading-snug text-gray-700">{concurrencyMsg}</p>
+            <p className="mt-2 text-[12px] text-gray-500">
+              El progreso de la actualización en curso aparece en la barra superior. Vuelve a
+              intentar cuando termine.
+            </p>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setConcurrencyMsg(null)}
+                className="rounded-full bg-[#165170ff] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1e6a8c]"
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Aviso pre-ingesta: qué archivos entran a la actualización y cuáles NO.
           Evita que se crea que "se actualiza todo" cuando la ingesta procesa
@@ -750,6 +959,15 @@ function ColumnRow({
   // variable necesitan saber A QUÉ entidad se adjuntan.
   const needsTarget = kind === "campo" || kind === "bandera";
 
+  // M-03: el botón solo hace algo si hay CAMBIOS (o si está pendiente de conciliar).
+  // Así no "parece activo pero no hace nada" en filas ya conciliadas.
+  const dirty =
+    kind !== (col.kind ?? "variable_informativa") ||
+    usos !== (col.usos ?? "") ||
+    (needsTarget && targetRef.trim() !== "");
+  const isPend = col.estado === "pendiente";
+  const canSave = isPend || dirty;
+
   const save = async () => {
     setSaving(true);
     try {
@@ -767,16 +985,20 @@ function ColumnRow({
     }
   };
 
-  const isPend = col.estado === "pendiente";
+  const em = ESTADO_META[col.estado];
   return (
     <tr className={`border-b border-gray-50 last:border-0 ${isPend ? "bg-red-50/40" : ""}`}>
       <td className="px-4 py-2 font-mono text-[12px] text-gray-800">{col.name}</td>
       <td className="px-4 py-2 text-[11px] uppercase text-gray-400">{col.tipo_dato}</td>
       <td className="px-4 py-2">
+        {/* M-01: estilo de campo EDITABLE (no gris "deshabilitado") + Clase obligatoria. */}
         <select
           value={kind}
           onChange={(e) => setKind(e.target.value)}
-          className="rounded-md border border-gray-200 px-2 py-1 text-xs outline-none focus:border-[#165170ff]"
+          aria-label="Clase (obligatoria)"
+          className={`rounded-md border bg-white px-2 py-1 text-xs text-gray-800 outline-none focus:border-[#165170ff] ${
+            isPend ? "border-amber-400 ring-1 ring-amber-200" : "border-[#165170]/50"
+          }`}
         >
           {COLUMN_KINDS.map((k) => (
             <option key={k} value={k}>
@@ -790,7 +1012,7 @@ function ColumnRow({
             value={targetRef}
             onChange={(e) => setTargetRef(e.target.value)}
             placeholder="adjuntar a… (ej. AMB_005)"
-            className="mt-1 block w-40 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:border-[#165170ff]"
+            className="mt-1 block w-40 rounded-md border border-amber-400 bg-amber-50 px-2 py-1 text-xs outline-none focus:border-[#165170ff]"
           />
         )}
       </td>
@@ -800,20 +1022,27 @@ function ColumnRow({
           value={usos}
           onChange={(e) => setUsos(e.target.value)}
           placeholder="mapa,informe…"
-          className="w-32 rounded-md border border-gray-200 px-2 py-1 text-xs outline-none focus:border-[#165170ff]"
+          className="w-32 rounded-md border border-[#165170]/40 bg-white px-2 py-1 text-xs text-gray-800 outline-none focus:border-[#165170ff]"
         />
       </td>
       <td className="px-4 py-2">
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ESTADO_META[col.estado].cls}`}>
-          {ESTADO_META[col.estado].label}
+        {/* M-07: ícono + texto (no solo color). M-02: tooltip con qué hacer. */}
+        <span
+          title={em.hint}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${em.cls}`}
+        >
+          <span aria-hidden="true">{em.icon}</span>
+          {em.label}
         </span>
       </td>
       <td className="px-4 py-2 text-right">
+        {/* M-03: deshabilitado (visual) si no hay cambios y no está pendiente. */}
         <button
           type="button"
           onClick={save}
-          disabled={saving}
-          className="rounded-full border border-[#165170ff] px-3 py-1 text-xs font-semibold text-[#165170ff] hover:bg-[#cce1ee]/40 disabled:opacity-40"
+          disabled={saving || !canSave}
+          title={!canSave ? "Sin cambios que guardar" : undefined}
+          className="rounded-full border border-[#165170ff] px-3 py-1 text-xs font-semibold text-[#165170ff] hover:bg-[#cce1ee]/40 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {saving ? "…" : isPend ? "Conciliar" : "Guardar"}
         </button>

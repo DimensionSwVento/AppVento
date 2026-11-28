@@ -21,84 +21,125 @@
 
 export type CategoriaAeroId = "S" | "M" | "L";
 
+/** Área media de un hexágono H3 de resolución 8 (km²). Base del cálculo de área
+ *  (distribución tipo grid de turbinas por hex, lineamiento D. Técnica). */
+export const AREA_HEX_RES8_KM2 = 0.737;
+
 /**
- * Especificaciones por categoría de aerogenerador. PLACEHOLDER — el equipo
- * entregará los valores reales (potencia, área/separación en m por categoría).
+ * Especificaciones por categoría de aerogenerador (valores oficiales de D. Técnica,
+ * oct-2026). En modo BACKEND vienen de `catalog_turbine` (editables en admin).
+ *
+ * - `potenciaKw`: potencia nominal por turbina (kW) → nº de turbinas del proyecto.
+ * - `rotorDm` / `hubHm`: diámetro de rotor y altura de buje (m), informativos.
+ * - `elegibMinMw` / `elegibMaxMw`: rango de capacidad de PROYECTO (MW) para el que
+ *   este tipo es seleccionable (`elegibMaxMw === 0` = sin tope superior). Los rangos
+ *   SE SOLAPAN a propósito (p.ej. 0.5–1 MW permite S y M).
+ * - `turbinasPorHex`: nº que caben en un hex H3 res8 (grid simplificado) → área.
+ * - `maxTurbinasProyecto`: tope duro por proyecto (`0` = sin tope).
  */
 export const AEROGENERADORES: Record<
   CategoriaAeroId,
   {
     label: string;
     detail: string;
-    /** Potencia por aerogenerador — RANGO REAL (Tabla 2 del cliente), en MW.
-     *  `potenciaMaxMW === 0` = sin tope superior (utility "1 MW o más"). */
-    potenciaMinMW: number;
-    potenciaMaxMW: number;
-    /** Área ocupada por aerogenerador (km²) — base para estimar el número.
-     *  ⚠️ TEMPLATE: el cliente NO envió área/espaciamiento; queda estimado hasta
-     *  que defina el cálculo de nº de aerogeneradores por hex (Tabla 2, pendiente). */
-    areaPorAeroKm2: number;
-    /** Separación entre aerogeneradores (m). ⚠️ TEMPLATE (ver arriba). */
-    espaciamientoM: number;
+    potenciaKw: number;
+    rotorDm: number;
+    hubHm: number;
+    elegibMinMw: number;
+    elegibMaxMw: number;
+    turbinasPorHex: number;
+    maxTurbinasProyecto: number;
   }
 > = {
   S: {
     label: "S",
-    detail: "Turbina pequeña · 1 kW – 100 kW",
-    potenciaMinMW: 0.001,
-    potenciaMaxMW: 0.1,
-    areaPorAeroKm2: 0.3,
-    espaciamientoM: 300,
+    detail: "Turbina pequeña · 29 kW · rotor 8 m · buje 19 m",
+    potenciaKw: 29,
+    rotorDm: 8,
+    hubHm: 19,
+    elegibMinMw: 0,
+    elegibMaxMw: 1,
+    turbinasPorHex: 100,
+    maxTurbinasProyecto: 30,
   },
   M: {
     label: "M",
-    detail: "Turbina mediana · 100 kW – 1 MW",
-    potenciaMinMW: 0.1,
-    potenciaMaxMW: 1,
-    areaPorAeroKm2: 0.6,
-    espaciamientoM: 500,
+    detail: "Turbina mediana · 582 kW · rotor 45 m · buje 55 m",
+    potenciaKw: 582,
+    rotorDm: 45,
+    hubHm: 55,
+    elegibMinMw: 0.5,
+    elegibMaxMw: 25,
+    turbinasPorHex: 8,
+    maxTurbinasProyecto: 0,
   },
   L: {
+    // Potencia 2.66 MW (el cliente escribió "2.66 KW" pero con rotor de 103 m es
+    // 2.66 MW; con kW el nº de turbinas sería absurdo). Confirmar si cambia.
     label: "L",
-    detail: "Turbina grande · 1 MW o más (utility)",
-    potenciaMinMW: 1,
-    potenciaMaxMW: 0,
-    areaPorAeroKm2: 1.0,
-    espaciamientoM: 800,
+    detail: "Turbina grande · 2.66 MW · rotor 103 m · buje 108 m",
+    potenciaKw: 2660,
+    rotorDm: 103,
+    hubHm: 108,
+    elegibMinMw: 20,
+    elegibMaxMw: 0,
+    turbinasPorHex: 2,
+    maxTurbinasProyecto: 0,
   },
 };
 
-/** Potencia representativa (MW) de una categoría para el cálculo: tope del rango
- *  si existe; si es abierto (utility), el mínimo. */
+/** Potencia nominal (MW) de una categoría (kW → MW). */
 export function turbinePotenciaMW(
   spec: (typeof AEROGENERADORES)[CategoriaAeroId],
 ): number {
-  return spec.potenciaMaxMW > 0 ? spec.potenciaMaxMW : spec.potenciaMinMW;
+  return spec.potenciaKw / 1000;
+}
+
+/** Categorías de turbina ELEGIBLES para una capacidad de proyecto (MW). Vacío si
+ *  la capacidad no es válida o ningún tipo la cubre. */
+export function eligibleCategorias(
+  capacidadMW: number,
+  specs: typeof AEROGENERADORES = AEROGENERADORES,
+): CategoriaAeroId[] {
+  if (!Number.isFinite(capacidadMW) || capacidadMW <= 0) return [];
+  return (["S", "M", "L"] as CategoriaAeroId[]).filter((id) => {
+    const s = specs[id];
+    return capacidadMW >= s.elegibMinMw && (s.elegibMaxMw === 0 || capacidadMW <= s.elegibMaxMw);
+  });
+}
+
+/** ¿`categoria` es seleccionable para esa capacidad de proyecto? */
+export function isCategoriaEligible(
+  capacidadMW: number,
+  categoria: CategoriaAeroId | null,
+  specs: typeof AEROGENERADORES = AEROGENERADORES,
+): boolean {
+  return categoria != null && eligibleCategorias(capacidadMW, specs).includes(categoria);
 }
 
 /**
- * Nº de aerogeneradores estimado = área del proyecto ÷ área por aerogenerador.
- * Ya NO lo ingresa el usuario: se deriva de la categoría y el área (#12).
+ * Nº de aerogeneradores del proyecto = ceil(capacidad ÷ potencia por turbina), con
+ * el tope duro del tipo (p.ej. máx. 30 turbinas pequeñas). Lineamiento D. Técnica:
+ * la cantidad se determina por la capacidad nominal, no por el área.
  */
 export function calcNumAerogeneradores(
-  areaKm2: number,
+  capacidadMW: number,
   categoria: CategoriaAeroId | null,
   /** Specs override (viene de `catalog_turbine` en backend); default = template. */
   specs: typeof AEROGENERADORES = AEROGENERADORES,
 ): number {
-  if (!categoria || areaKm2 <= 0) return 0;
-  return Math.max(
-    1,
-    Math.floor(areaKm2 / specs[categoria].areaPorAeroKm2),
-  );
+  if (!categoria || !Number.isFinite(capacidadMW) || capacidadMW <= 0) return 0;
+  const s = specs[categoria];
+  let n = Math.ceil(capacidadMW / turbinePotenciaMW(s));
+  if (s.maxTurbinasProyecto > 0) n = Math.min(n, s.maxTurbinasProyecto);
+  return Math.max(1, n);
 }
 
 /**
- * Rango de ÁREA (km²) esperado para una capacidad nominal (US04-04) — TEMPLATE
- * hasta que D. Técnica entregue las áreas mínimas/máximas oficiales por
- * capacidad. Se deriva de la densidad de la categoría: nº de turbinas necesarias
- * para la potencia (ceil(MW / turbinePotenciaMW)) × área por turbina, con una banda de
- * tolerancia [0.6×, 1.6×]. Si no hay categoría, usa "M" como referencia.
+ * Rango de ÁREA (km²) esperado para una capacidad nominal. Lineamiento D. Técnica
+ * (grid simplificado): nº de hexes H3 res8 necesarios = ceil(nº turbinas ÷ turbinas
+ * por hex), × área de un hex res8. Banda de tolerancia [0.6×, 1.6×]. Sin categoría
+ * usa "M" como referencia.
  */
 export function areaRangeForCapacity(
   capacidadMW: number,
@@ -107,9 +148,12 @@ export function areaRangeForCapacity(
   specs: typeof AEROGENERADORES = AEROGENERADORES,
 ): { min: number; max: number; esperada: number } | null {
   if (!Number.isFinite(capacidadMW) || capacidadMW <= 0) return null;
-  const spec = specs[categoria ?? "M"];
-  const turbinas = Math.max(1, Math.ceil(capacidadMW / turbinePotenciaMW(spec)));
-  const esperada = turbinas * spec.areaPorAeroKm2;
+  const cat = categoria ?? "M";
+  const spec = specs[cat];
+  const turbinas = calcNumAerogeneradores(capacidadMW, cat, specs);
+  const porHex = spec.turbinasPorHex > 0 ? spec.turbinasPorHex : 1;
+  const hexes = Math.max(1, Math.ceil(turbinas / porHex));
+  const esperada = hexes * AREA_HEX_RES8_KM2;
   return { min: esperada * 0.6, max: esperada * 1.6, esperada };
 }
 

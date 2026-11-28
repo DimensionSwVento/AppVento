@@ -57,17 +57,17 @@ export default function PieChart({
       viewBox={`0 0 ${size + legendW} ${size}`}
       className={className}
       role="img"
-      aria-label={`Gráfico circular de idoneidad por dimensión: ${vals
-        .map((a) => `${a.label} ${Math.round(a.value)} de 100`)
+      aria-label={`Gráfico circular de idoneidad por dimensión (porcentaje): ${vals
+        .map((a) => `${a.label} ${Math.round(a.value)} %`)
         .join(", ")}`}
     >
       {arcs.map((a, i) => (
         <path key={i} d={a.path} fill={a.color} stroke="#ffffff" strokeWidth={1.5}>
-          <title>{`${a.label}: ${a.value.toFixed(1)} / 100`}</title>
+          <title>{`${a.label}: ${a.value.toFixed(1)} % de idoneidad`}</title>
         </path>
       ))}
 
-      {/* Leyenda con el valor real (0–100) de cada dimensión */}
+      {/* Leyenda con el valor PORCENTUAL (0–100 %) de cada dimensión */}
       {arcs.map((a, i) => {
         const ly = size / 2 - (arcs.length * 20) / 2 + 10 + i * 20;
         return (
@@ -81,7 +81,7 @@ export default function PieChart({
               fontWeight={600}
               dominantBaseline="middle"
             >
-              {a.label} · {a.value.toFixed(1)}
+              {a.label} · {Math.round(a.value)} %
             </text>
           </g>
         );

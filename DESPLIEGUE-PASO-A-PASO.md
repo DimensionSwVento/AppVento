@@ -6,7 +6,7 @@
 
 Estado de ramas a la fecha:
 - **Frontend**: el trabajo de mapa/informe está en **`fix-sprint4`**.
-- **Backend**: en **`develop`** (migraciones hasta `0020`, escalera de MV res4–7, PostGIS, buscador propio en `geo/`).
+- **Backend**: en **`develop`** (migraciones hasta `0025` (turbinas, período/cobertura, categoría de norma), escalera de MV res4–7, PostGIS, buscador propio en `geo/`).
 - Antes de desplegar, **mergea cada rama a tu rama de despliegue** (p. ej. `main`).
 
 ---
@@ -98,7 +98,7 @@ Si la BD ya tenía datos de antes de la escalera de MV:
 ```bash
 git checkout <rama-deploy> && git pull
 # (asegurar PostGIS si vienes de antes de la 0017)
-alembic upgrade head                 # aplica 0017→0020
+alembic upgrade head                 # aplica hasta 0025 (incluye 0023 turbinas · 0024 período/cobertura · 0025 categoría norma)
 python -m tools.backfill_h3_parents  # llena h3_res4/7 + refresca sus MV (IMPRESCINDIBLE)
 sudo systemctl restart vento-backend # o: docker compose restart app
 ```
@@ -163,6 +163,24 @@ npm run start                              # o standalone / pm2 / systemd detrá
 
 ---
 
+## Post-despliegue Sprint 4 (datos nuevos)
+
+Tras `alembic upgrade head` (hasta 0025) y reiniciar, hacer desde **Admin**:
+
+1. **Turbinas (automático):** no requiere acción. En BD **nueva** el seed de arranque
+   inserta S/M/L con los valores de D. Técnica; en BD **existente** la migración 0023
+   los puebla. Verificar en *Admin → Aerogeneradores* (potencia 29/582/2660 kW).
+2. **InfoVariables → económicas + normas + metadatos** (H7, B10, H20): *Admin →
+   Metadatos* → subir `InfoVariables(2).xlsx` (o la copia `-con-metadatos` con las
+   columnas unidad/período/cobertura llenas) → *plan* → *aplicar*. Concilia por
+   `master_id` y siembra: 8 económicas (ECO-*), ~38 normas (REG-*, con su categoría),
+   y los metadatos de cada variable.
+3. **Bundle económico → escenarios/proyecciones** (H18): *Admin → (ingesta económica)*
+   → subir `panel_por_variable.xlsx` (hojas con `Escenario_mw_<N>`).
+4. **Calibración (opcional):** los cortes de clases de idoneidad, el umbral del heatmap
+   y los intervalos min–max por variable quedan con sus defaults; se ajustan en vivo en
+   *Admin → Calibración* (no requiere re-ingesta).
+
 ## Orden recomendado end-to-end
 1. **Backend primero** (hasta que `/api/health` dé `index_ready:true` y las MV tengan filas).
 2. Backend en **red privada**; puerto 8000 accesible solo desde el BFF del front (security group).
@@ -179,3 +197,6 @@ npm run start                              # o standalone / pm2 / systemd detrá
 - [ ] `INTERNAL_API_SECRET` idéntico en back y front.
 - [ ] `NEXT_PUBLIC_USE_BACKEND=true`.
 - [ ] Keycloak issuer alcanzable desde el front.
+- [ ] (Sprint 4) Turbinas con valores reales (Admin → Aerogeneradores, 29/582/2660 kW).
+- [ ] (Sprint 4) InfoVariables ingerido (Admin → Metadatos) → económicas + normas + metadatos.
+- [ ] (Sprint 4) Bundle económico ingerido (escenarios del análisis).

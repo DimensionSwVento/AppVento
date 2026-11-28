@@ -26,14 +26,14 @@ export interface HexDetail {
   variables: Record<string, string | number | null>;
 }
 
-// mapeo zoom del mapa → resolución H3
+// mapeo zoom del mapa → resolución H3 (piso en res 4: mínima que manejamos, igual
+// que mapGeo.zoomToH3Res; no hay datos/MV por debajo de res 4)
 function zoomToH3Res(z: number): number {
   if (z >= 12) return 8;
   if (z >= 10) return 7;
   if (z >= 8) return 6;
   if (z >= 7) return 5;
-  if (z >= 6) return 4;
-  return 3;
+  return 4;
 }
 
 // convertir tile z/x/y a bounding box [west, south, east, north]

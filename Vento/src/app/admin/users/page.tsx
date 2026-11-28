@@ -11,6 +11,7 @@ import { User, CreateUserPayload, UpdateUserPayload } from "../../types/user";
 import { useAprincipal } from "@/app/Utils/contexts/AccionPrincipalContext";
 import { useToast } from "../../Components/ui/Toast";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 
 // Se trae un lote grande una sola vez y se filtra/pagina en el cliente
 // (US08-04.5): búsqueda insensible a tildes + filtro por estado, instantáneos.
@@ -40,6 +41,7 @@ export default function AdminUsersPage() {
 
   const { setAccion } = useAprincipal();
   const toast = useToast();
+  const { data: session } = useSession();
 
   // Modals state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -217,6 +219,17 @@ export default function AdminUsersPage() {
     toast.success("Usuario activado");
   };
 
+  // Borrado DEFINITIVO (Keycloak + espejo local, cascade informes). Irreversible.
+  const handleHardDelete = async (id: string) => {
+    const res = await fetch(`/api/admin/users/${id}?hard=true`, { method: "DELETE" });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || "Error al eliminar el usuario");
+    }
+    await refreshUsers();
+    toast.success("Usuario eliminado definitivamente");
+  };
+
   return (
     <main className="flex h-screen w-full">
       <SideBar>
@@ -360,6 +373,8 @@ export default function AdminUsersPage() {
               user={userToDelete}
               onClose={() => setUserToDelete(null)}
               onConfirm={handleDelete}
+              onHardDelete={handleHardDelete}
+              isSelf={userToDelete.id === session?.sub}
             />
           )}
         </div>

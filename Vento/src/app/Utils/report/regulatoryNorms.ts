@@ -15,6 +15,8 @@ export interface Norma {
   nombre: string;
   descripcion: string;
   estado: NormaEstado;
+  /** H20: categoría para agrupar las normas en el modal (p.ej. "Regulación-Social"). */
+  categoria?: string;
 }
 
 export const NORMA_ESTADO_META: Record<

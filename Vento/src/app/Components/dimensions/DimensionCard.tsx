@@ -110,7 +110,7 @@ export default function DimensionCard({
           <span>
             {dimension.label} -{" "}
             <span className="text-gray-500 font-normal">
-              {active}/{total}
+              {active}/{total} activas
             </span>
           </span>
           {informative && (

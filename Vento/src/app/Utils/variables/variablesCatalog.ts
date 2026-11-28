@@ -91,6 +91,10 @@ export interface Variable {
    * derivado en `variableDetails.ts` (regla: en modo backend nada hardcoded).
    */
   metodoCalculo?: string;
+  /** B10: período (rango temporal del dato). Hidratado de BD / InfoVariables. */
+  periodo?: string;
+  /** B10: cobertura (alcance espacial del dato). Hidratado de BD / InfoVariables. */
+  cobertura?: string;
   /**
    * MÉTODO de visualización en el mapa (solo si `enMapa`):
    * - `"calor"` → mapa de calor viridis (viento/WPD; va al desplegable de heatmap).
@@ -239,7 +243,7 @@ export const SUBCRITERIO_DESCRIPTIONS: Record<string, string> = {
 // ════════════════════════════════════════════════════════════════════════
 export const VARIABLES: Variable[] = [
   // ─── AMBIENTAL · Bióticas · Especies bióticas (7) ───────────────────────
-  { id: "especies-endemicas", masterId: "AMB-005-A", dimension: "ambiental", criterio: "Variables bióticas", subcriterio: "Especies bióticas", label: "Especies endémicas", description: "Ocurrencias de vertebrados que se distribuyen únicamente en Colombia.", fuente: "Instituto Von Humboldt", licencia: "Uso libre", url: "https://www.gbif.org/", iconKey: "lucide:Feather" },
+  { id: "especies-endemicas", masterId: "AMB-005-A", dimension: "ambiental", criterio: "Variables bióticas", subcriterio: "Especies bióticas", label: "Especies endémicas", description: "Ocurrencias de vertebrados que se distribuyen únicamente en Colombia.", fuente: "Instituto Von Humboldt", licencia: "Uso libre", url: "https://www.gbif.org/", iconKey: "lucide:Feather", required: true },
   { id: "especies-migratorias", masterId: "AMB-003-A", dimension: "ambiental", criterio: "Variables bióticas", subcriterio: "Especies bióticas", label: "Especies migratorias", description: "Ocurrencias georreferenciadas de especies migratorias presentes en Colombia.", fuente: "GBIF", url: "https://biodiversidad.co/", iconKey: "lucide:Navigation" },
   { id: "especies-marinas-iucn", masterId: "AMB-019-A", dimension: "ambiental", criterio: "Variables bióticas", subcriterio: "Especies bióticas", label: "Especies marinas IUCN", description: "Ocurrencias georreferenciadas de especies marinas presentes en Colombia listadas por la UICN.", fuente: "GBIF", url: "https://obis.org/", iconKey: "lucide:Fish" },
   { id: "especies-aves-iucn", masterId: "AMB-017-A", dimension: "ambiental", criterio: "Variables bióticas", subcriterio: "Especies bióticas", label: "Especies aves IUCN", description: "Especies de aves presentes en Colombia listadas por la UICN.", fuente: "GBIF", url: "https://www.gbif.org/", iconKey: "lucide:Bird" },
@@ -541,6 +545,15 @@ export function replaceCatalogFromDb(
 export function patchCatalogVariable(id: string, patch: Partial<Variable>): void {
   const v = getVariableById(id);
   if (v) Object.assign(v, patch);
+}
+
+/** Quita una variable del catálogo en memoria (tras borrarla en BD) → desaparece
+ *  del mapa/menú sin esperar un re-hydrate completo. */
+export function removeCatalogVariable(id: string): void {
+  for (const arr of [VARIABLES, OPTIONAL_VARIABLES]) {
+    const i = arr.findIndex((v) => v.id === id);
+    if (i >= 0) arr.splice(i, 1);
+  }
 }
 
 /**

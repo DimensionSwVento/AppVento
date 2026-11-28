@@ -14,32 +14,35 @@ type Step = {
 const STEPS: Step[] = [
   {
     img: "/on.svg",
-    titulo:
-      "Te damos la bienvenida a Vento, podrás evaluar el potencial de proyectos de generación eléctrica con energía eólica",
+    titulo: "Te damos la bienvenida a Vento",
     texto:
-      "Marca una zona en el mapa, agrega las características del proyecto y descubre el potencial de tu proyecto eólico.",
+      "Evalúa el potencial de un proyecto de generación eléctrica con energía eólica en Colombia. Selecciona un área de estudio, configura las características de tu proyecto y explora su idoneidad para identificar oportunidades y posibles restricciones.",
   },
   {
     img: "/on2.svg",
-    titulo: "Selecciona un área",
-    texto: "Haz clic en los hexágonos del mapa de Colombia para definir la zona a evaluar.",
+    titulo: "Selecciona el área",
+    texto:
+      "Delimita en el mapa el área terrestre o marina que deseas evaluar. Puedes seleccionar hexágonos directamente o ingresar coordenadas para definir el área de análisis.",
   },
   {
     img: "/on4.svg",
     titulo: "Características del proyecto",
-    texto: "Ingresa la capacidad nominal y el tipo de tu proyecto eólico.",
+    texto:
+      "Configura las características del proyecto, como la capacidad de generación, tamaño del proyecto y el tipo de aerogenerador, según las opciones disponibles. Estas condiciones permiten contextualizar el análisis del área seleccionada.",
   },
 
   {
     img: "/on3.svg",
     titulo: "Configura las dimensiones",
-    texto: "Elige las variables por dimensión que quieres considerar en el análisis.",
+    texto:
+      "Consulta las variables que intervienen en el modelo de idoneidad y selecciona las variables informativas que deseas visualizar en el mapa o incluir en el informe.",
   },
   {
     // TODO: falta la 5ª imagen (on5) — placeholder hasta que la entreguen.
     img: null,
     titulo: "Informe de idoneidad",
-    texto: "Revisa los puntajes de idoneidad por dimensión y descarga el informe en PDF.",
+    texto:
+      "Explora el índice de idoneidad del área, los resultados por dimensión y las variables que influyen en el análisis. Genera un informe con los resultados y las fuentes de información para apoyar la toma de decisiones.",
   },
 ];
 

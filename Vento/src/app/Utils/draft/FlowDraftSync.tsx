@@ -22,6 +22,7 @@ import {
   useCaracteristicas,
   type CaracteristicasState,
 } from "../contexts/CaracteristicasContext";
+import { useEconomic } from "../contexts/EconomicContext";
 import { clearDraft, loadDraft, saveDraft } from "./flowDraft";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -33,14 +34,16 @@ export function useClearFlow() {
   const { setAccion, setSelectedHexes } = useAprincipal();
   const { clearNonRequired } = useVariables();
   const caract = useCaracteristicas();
+  const econ = useEconomic();
 
   return useCallback(() => {
     setSelectedHexes(new Set());
     clearNonRequired();
     caract.reset();
+    econ.reset();
     setAccion("seleccion-area");
     clearDraft(sub);
-  }, [sub, setAccion, setSelectedHexes, clearNonRequired, caract]);
+  }, [sub, setAccion, setSelectedHexes, clearNonRequired, caract, econ]);
 }
 
 export default function FlowDraftSync() {
@@ -51,6 +54,7 @@ export default function FlowDraftSync() {
   const { activeVariables, replaceActiveVariables, clearNonRequired, catalogReady } =
     useVariables();
   const caract = useCaracteristicas();
+  const econ = useEconomic();
 
   // Autosave queda "armado" solo DESPUÉS del intento de restore, para que el
   // estado inicial vacío no pise un borrador bueno antes de restaurarlo.
@@ -75,6 +79,9 @@ export default function FlowDraftSync() {
       }
       if (draft.caracteristicas) {
         caract.restore(draft.caracteristicas);
+      }
+      if (draft.economic) {
+        econ.restore(draft.economic);
       }
       // No restaurar a vistas que no son del flujo guiado (histórico/null).
       if (
@@ -105,8 +112,9 @@ export default function FlowDraftSync() {
     if (was > 0 && selectedHexes.size === 0) {
       clearNonRequired();
       caract.reset();
+      econ.reset();
     }
-  }, [selectedHexes, clearNonRequired, caract]);
+  }, [selectedHexes, clearNonRequired, caract, econ]);
 
   // ── AUTOSAVE (debounced) de los campos relevantes del flujo ────────────────
   const caractState: CaracteristicasState = {
@@ -131,6 +139,14 @@ export default function FlowDraftSync() {
         selectedHexes: Array.from(selectedHexes),
         activeVariables: Array.from(activeVariables),
         caracteristicas: caractState,
+        economic: {
+          capacidadNominal: econ.capacidadNominal,
+          escenarioId: econ.escenarioId,
+          horizonYears: econ.horizonYears,
+          chartHidden: Array.from(econ.chartHidden),
+          compareMode: econ.compareMode,
+          addToReport: econ.addToReport,
+        },
         savedAt: Date.now(),
       });
     }, SAVE_DEBOUNCE_MS);
@@ -147,6 +163,12 @@ export default function FlowDraftSync() {
     caract.capacidadMW,
     caract.numAerogeneradores,
     caract.categoriaAerogenerador,
+    econ.capacidadNominal,
+    econ.escenarioId,
+    econ.horizonYears,
+    econ.chartHidden,
+    econ.compareMode,
+    econ.addToReport,
   ]);
 
   return null;

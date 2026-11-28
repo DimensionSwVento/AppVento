@@ -164,6 +164,12 @@ export async function updateUser(
   });
 }
 
+/** Elimina DEFINITIVAMENTE al usuario de Keycloak (irreversible, no reversible como
+ *  el `enabled:false`). Usar tras confirmar; el llamador sincroniza el espejo local. */
+export async function deleteUser(userId: string): Promise<void> {
+  await fetchAdminApi(`/users/${userId}`, { method: "DELETE" });
+}
+
 export async function getUserRoles(userId: string): Promise<KeycloakRole[]> {
   return fetchAdminApi(`/users/${userId}/role-mappings/realm`);
 }

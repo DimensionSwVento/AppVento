@@ -22,8 +22,9 @@ import html2canvas from "html2canvas-pro";
 import jsPDF from "jspdf";
 import { svg2pdf } from "svg2pdf.js"; // Fase 1 PDF nativo: charts SVG → vector
 import ReportSheet from "./ReportSheet";
+import { classifyIdoneidad } from "../../Utils/report/idoneidadClass";
 import { useIsAdmin } from "../../Utils/useIsAdmin";
-import { fetchMasterStatus, fetchEscenarios, fetchNormas, fetchVariableRanges, fetchReportCalcText, fetchReportContent, type AdminEscenario } from "../../Utils/admin/catalogApi";
+import { fetchMasterStatus, fetchEscenarios, fetchNormas, fetchVariableRanges, fetchReportCalcText, fetchReportContent, fetchCalibration, CALIBRATION_DEFAULTS, type AdminEscenario } from "../../Utils/admin/catalogApi";
 import { dbField, AuditDataLabel } from "../../Utils/audit";
 import {
   HEATMAP_DIMENSIONS,
@@ -107,12 +108,14 @@ import { useClearFlow } from "../../Utils/draft/FlowDraftSync";
 
 const fmtKm2 = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 
-// Dimensiones puntuables del gráfico (radar/circular/barras).
+// Dimensiones PUNTUABLES del gráfico (radar/circular/barras). Solo estas aportan al
+// índice de idoneidad. `macroeconomica` y `regulatoria` son INFORMATIVAS (no puntúan)
+// → NO van aquí (coherente con HEATMAP_DIMENSIONS.scorable=false). Son 3 ejes, que es
+// el mínimo del radar, así que se mantiene como radar (no cae a barras).
 const RADAR_DIMS: HeatmapDimensionId[] = [
   "tecnica",
   "ambiental",
   "social",
-  "macroeconomica",
 ];
 
 // Cuántas filas de tabla caben cómodamente en una hoja (mini-tablas).
@@ -276,7 +279,7 @@ function ViridisLegend({
       </div>
       {gen !== null && (
         <div className="mt-0.5 text-center text-[11px] font-semibold text-[#165170ff]">
-          Idoneidad general: {gen.toFixed(0)} / 100
+          Idoneidad general: {gen.toFixed(0)} %
         </div>
       )}
       <div className="mt-0.5 flex justify-between text-[11px] text-gray-500">
@@ -342,6 +345,8 @@ export default function Report() {
   const [reportContent, setReportContent] = useState<ReportContentText>(
     REPORT_CONTENT_DEFAULTS,
   );
+  // Cortes de las CLASES de idoneidad (5 clases) configurables en admin → Calibración.
+  const [classCuts, setClassCuts] = useState<number[]>(CALIBRATION_DEFAULTS.class_cuts);
   useEffect(() => {
     let alive = true;
     fetchReportCalcText()
@@ -349,6 +354,9 @@ export default function Report() {
       .catch(() => {});
     fetchReportContent()
       .then((c) => alive && setReportContent(c))
+      .catch(() => {});
+    fetchCalibration()
+      .then((c) => alive && setClassCuts(c.class_cuts))
       .catch(() => {});
     return () => {
       alive = false;
@@ -490,13 +498,9 @@ export default function Report() {
   const chartAxes = useMemo(
     () =>
       RADAR_DIMS
-        // `config.dims` solo tiene llaves para las dimensiones PUNTUABLES (técnica,
-        // ambiental, social). `macroeconomica` NO está en `config.dims` (scorable:false)
-        // → el filtro truthy anterior la descartaba SIEMPRE, dejando el radar con 3
-        // ejes y, si el usuario desactivaba otra, con <3 → caía a BARRAS. Ahora se
-        // incluye toda dimensión que NO esté explícitamente desactivada (!== false) y
-        // que tenga dato real en el área (byDim) → vuelve la económica y el radar se
-        // mantiene como radar (petición cliente: "radar que aparecen como barras").
+        // Solo dimensiones PUNTUABLES (técnica/ambiental/social). Económica y
+        // regulatoria son informativas → no entran al gráfico de score. Se respeta
+        // la config (dimensión desactivada = fuera) y que tenga dato en el área.
         .filter((id) => config.dims[id] !== false && scores.byDim[id] != null)
         .map((id) => ({
           label: HEATMAP_DIMENSIONS.find((d) => d.id === id)?.label ?? id,
@@ -747,7 +751,7 @@ export default function Report() {
     ).map((v) => ({ label: v.label, description: v.description }));
 
   // Conmutador de gráfico según la config (radar/circular/barras).
-  const renderChart = (axes: { label: string; value: number }[]) => {
+  const renderChart = (axes: { label: string; value: number; color?: string }[]) => {
     if (axes.length === 0) return null;
     // Tamaño legible (#cliente): al menos ~80% del ancho de hoja A4 (794px ≈ 640px).
     if (config.chartType === "pie")
@@ -855,9 +859,9 @@ export default function Report() {
                         Score de la dimensión
                       </p>
                       <p className="text-4xl font-extrabold leading-none text-[#165170ff]">
-                        {dimScore.toFixed(0)}
+                        {dimScore.toFixed(0)}%
                       </p>
-                      <p className="text-[11px] text-gray-400">de 100</p>
+                      <p className="text-[11px] text-gray-400">de idoneidad</p>
                     </div>
                     <div className="rounded-lg border border-gray-200 p-3 text-center">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
@@ -999,7 +1003,7 @@ export default function Report() {
                   <li key={s.full} className="text-[11px] leading-snug text-gray-700">
                     <b style={{ color: s.color }}>{s.full}</b>{" "}
                     <span className="tabular-nums text-gray-500">
-                      ({s.value.toFixed(0)} / 100)
+                      ({s.value.toFixed(0)} %)
                     </span>
                     <div className="text-gray-500">{s.vars.join(" · ")}</div>
                   </li>
@@ -1698,16 +1702,15 @@ export default function Report() {
               Índice de idoneidad
             </p>
             <div style={{ width: 180 }}>
-              <Gauge value={scores.general} size={170} className="w-full" />
+              <Gauge value={scores.general} size={170} className="w-full" cuts={classCuts} />
             </div>
             {/* #35: rango de idoneidad (mín/máx del área) junto al puntaje global. */}
             {idoneidadRange && (
               <p className="mt-1 text-center text-[11px] text-gray-500">
                 Rango del área:{" "}
                 <b>
-                  {idoneidadRange.min.toFixed(0)}–{idoneidadRange.max.toFixed(0)}
-                </b>{" "}
-                / 100
+                  {idoneidadRange.min.toFixed(0)}–{idoneidadRange.max.toFixed(0)} %
+                </b>
               </p>
             )}
           </div>
@@ -1715,8 +1718,8 @@ export default function Report() {
             <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">
               Score por dimensión
             </p>
-            {/* #32: escala + unidad del puntaje por dimensión. */}
-            <p className="text-[10px] text-gray-400">Escala 0–100 (índice de idoneidad)</p>
+            {/* #32: escala + unidad del puntaje por dimensión (porcentual, B8). */}
+            <p className="text-[10px] text-gray-400">Porcentaje de idoneidad (0–100 %)</p>
             <ul className="mt-2 flex flex-col gap-2">
               {chartAxes.map((a) => (
                 <li key={a.label} className="flex items-center gap-2 text-[13px]">
@@ -1734,8 +1737,8 @@ export default function Report() {
                     className="w-16 text-right tabular-nums font-semibold"
                     style={{ color: a.color ?? "#165170" }}
                   >
-                    {a.value.toFixed(1)}
-                    <span className="font-normal text-gray-400"> /100</span>
+                    {Math.round(a.value)}
+                    <span className="font-normal text-gray-400"> %</span>
                   </span>
                 </li>
               ))}
@@ -1751,24 +1754,20 @@ export default function Report() {
             </p>
             <p className="mt-1 text-[12px] text-gray-700">
               El área analizada obtiene un índice de idoneidad global de{" "}
-              <b>{scores.general.toFixed(1)} / 100</b>
+              <b>{Math.round(scores.general)} %</b>
               {idoneidadRange
-                ? ` (rango del área ${idoneidadRange.min.toFixed(0)}–${idoneidadRange.max.toFixed(0)})`
+                ? ` (rango del área ${idoneidadRange.min.toFixed(0)}–${idoneidadRange.max.toFixed(0)} %)`
                 : ""}
               . Desempeño por dimensión:
             </p>
             <ul className="mt-1.5 flex flex-col gap-1 text-[12px] text-gray-700">
               {chartAxes.map((a) => {
-                const band =
-                  a.value >= 66
-                    ? "idoneidad alta"
-                    : a.value >= 33
-                      ? "idoneidad media"
-                      : "idoneidad baja";
+                const cls = classifyIdoneidad(a.value, classCuts);
                 return (
                   <li key={a.label}>
                     <b style={{ color: a.color ?? "#165170" }}>{a.label}:</b>{" "}
-                    {a.value.toFixed(1)} / 100 — {band}.
+                    {Math.round(a.value)} % —{" "}
+                    <span style={{ color: cls.color }}>{cls.label}</span>.
                   </li>
                 );
               })}
@@ -2199,7 +2198,7 @@ export default function Report() {
         </div>
 
         <div className="mt-3 flex justify-center">
-          <Gauge value={scores.general} size={170} className="max-w-[210px]" />
+          <Gauge value={scores.general} size={170} className="max-w-[210px]" cuts={classCuts} />
         </div>
         <ul className="mt-2 flex flex-col gap-1">
           {chartAxes.map((a) => (
