@@ -6,6 +6,7 @@ import {
   useHeatmapDimension,
 } from "../../Utils/contexts/HeatmapDimensionContext";
 import { dimensionHexScore } from "../../Utils/report/heatmapPalette";
+import { classifyIdoneidad } from "../../Utils/report/idoneidadClass";
 import {
   INFO_VARS,
   formatVariableValue,
@@ -116,6 +117,18 @@ export default function HexValuesTooltip({
         <p className="text-[10px] text-gray-600">
           Valores en este punto del área
         </p>
+        {/* Clase de idoneidad del hex (índice general → clase cualitativa). */}
+        {typeof scores.general === "number" && (
+          (() => {
+            const cls = classifyIdoneidad(scores.general * 100);
+            return (
+              <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold" style={{ color: cls.color }}>
+                <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: cls.color }} />
+                {cls.label} · {(scores.general * 100).toFixed(0)} %
+              </p>
+            );
+          })()
+        )}
       </header>
 
       <p className="px-2.5 pt-1.5 text-[9px] font-semibold uppercase tracking-wide text-gray-500">
