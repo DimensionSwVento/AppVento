@@ -81,3 +81,24 @@ export const MAP_ICON_CHOICES: readonly string[] = [
 export function randomMapIconKey(): string {
   return MAP_ICON_CHOICES[Math.floor(Math.random() * MAP_ICON_CHOICES.length)];
 }
+
+/**
+ * Un `iconKey` aleatorio que NO esté ya en uso (M-05: evita íconos repetidos entre
+ * variables). Prioriza la paleta `MAP_ICON_CHOICES`; si toda la paleta está tomada,
+ * busca en TODA la librería lucide; si aun así no queda ninguno libre, cae a uno al
+ * azar de la paleta (mejor repetir que no asignar nada).
+ */
+export function randomUnusedMapIconKey(used: Iterable<string>): string {
+  const taken = new Set(used);
+  const freePalette = MAP_ICON_CHOICES.filter((k) => !taken.has(k));
+  if (freePalette.length > 0) {
+    return freePalette[Math.floor(Math.random() * freePalette.length)];
+  }
+  const freeLib = LUCIDE_ICON_NAMES
+    .map((n) => `lucide:${n}`)
+    .filter((k) => !taken.has(k));
+  if (freeLib.length > 0) {
+    return freeLib[Math.floor(Math.random() * freeLib.length)];
+  }
+  return randomMapIconKey();
+}
