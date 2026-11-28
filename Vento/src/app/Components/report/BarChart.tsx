@@ -3,8 +3,14 @@
  * para los puntajes por dimensión (y fallback cuando hay <3 dimensiones, que
  * el radar no puede dibujar). Colores hex inline para capturarse limpio en el
  * PDF (html2canvas-pro), igual que RadarChart/PieChart.
+ *
+ * B8: lectura PORCENTUAL (0–100 %) con color por dimensión y un EJE de referencia
+ * (0·25·50·75·100 %) con sus etiquetas, para que cada barra se interprete sobre
+ * una escala explícita.
  */
-type Bar = { label: string; value: number }; // value en escala 0–100
+type Bar = { label: string; value: number; color?: string }; // value en escala 0–100; color por dimensión
+
+const TICKS = [0, 25, 50, 75, 100]; // referencias del eje (en %)
 
 export default function BarChart({
   data,
@@ -20,25 +26,43 @@ export default function BarChart({
   const rowH = 22;
   const gap = 10;
   const padL = 92; // espacio para etiquetas ("Socioeconómica")
-  const padR = 34; // espacio para el valor
+  const padR = 40; // espacio para el valor ("100 %")
   const padY = 8;
+  const axisH = 22; // franja inferior para las etiquetas del eje (0–100 %)
   const barW = width - padL - padR;
-  const height = padY * 2 + data.length * rowH + (data.length - 1) * gap;
+  const barsBottom = padY + data.length * rowH + (data.length - 1) * gap;
+  const height = barsBottom + axisH;
+  const xFor = (pct: number) => padL + (pct / 100) * barW;
 
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
       className={className}
       role="img"
-      aria-label={`Barras de idoneidad por dimensión: ${data
-        .map((a) => `${a.label} ${Math.round(a.value)} de 100`)
+      aria-label={`Idoneidad por dimensión (porcentaje): ${data
+        .map((a) => `${a.label} ${Math.round(a.value)} %`)
         .join(", ")}`}
     >
+      {/* Rejilla de referencia: líneas verticales en 0·25·50·75·100 % detrás de
+          las barras, para leer cada valor sobre la escala. */}
+      {TICKS.map((t) => (
+        <line
+          key={`grid-${t}`}
+          x1={xFor(t)}
+          y1={padY}
+          x2={xFor(t)}
+          y2={barsBottom}
+          stroke="#e5e7eb"
+          strokeWidth={1}
+        />
+      ))}
+
       {data.map((d, i) => {
         const y = padY + i * (rowH + gap);
         const mid = y + rowH / 2;
         const v = Math.max(0, Math.min(100, d.value));
         const w = (v / 100) * barW;
+        const color = d.color ?? "#165170";
         return (
           <g key={i}>
             <text
@@ -53,22 +77,38 @@ export default function BarChart({
               {d.label}
             </text>
             <rect x={padL} y={mid - 5} width={barW} height={10} rx={5} fill="#e5e7eb" />
-            <rect x={padL} y={mid - 5} width={w} height={10} rx={5} fill="#165170">
-              <title>{`${d.label}: ${d.value.toFixed(1)} / 100`}</title>
+            <rect x={padL} y={mid - 5} width={w} height={10} rx={5} fill={color}>
+              <title>{`${d.label}: ${d.value.toFixed(1)} % de idoneidad`}</title>
             </rect>
             <text
               x={padL + barW + 4}
               y={mid}
               fontSize={13}
-              fill="#165170"
+              fill={color}
               fontWeight={700}
               dominantBaseline="middle"
             >
-              {d.value.toFixed(1)}
+              {`${Math.round(v)} %`}
             </text>
           </g>
         );
       })}
+
+      {/* Etiquetas del eje de referencia (0–100 %) bajo las barras. */}
+      {TICKS.map((t) => (
+        <text
+          key={`lbl-${t}`}
+          x={xFor(t)}
+          y={barsBottom + 13}
+          fontSize={10}
+          fill="#9ca3af"
+          fontWeight={600}
+          textAnchor={t === 0 ? "start" : t === 100 ? "end" : "middle"}
+          dominantBaseline="middle"
+        >
+          {`${t} %`}
+        </text>
+      ))}
     </svg>
   );
 }

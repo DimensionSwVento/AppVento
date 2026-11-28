@@ -1,32 +1,31 @@
 /**
  * Gauge semicircular "Índice de idoneidad" (US06-03) en SVG puro. Muestra el
- * score general (0–100) sobre un arco superior, con color por rango y etiqueta
- * ALTA/MEDIA/BAJA. Colores hex inline para capturarse limpio en el PDF.
+ * score general (0–100 %) sobre un arco superior, con color y ETIQUETA de la CLASE
+ * de idoneidad (Muy favorable … Muy poco favorable). La clasificación y los cortes
+ * salen del módulo central (editables en admin → Calibración). Colores hex inline
+ * para capturarse limpio en el PDF.
  */
-const clamp = (v: number) => Math.max(0, Math.min(100, v));
+import { classifyIdoneidad, DEFAULT_CLASS_CUTS } from "../../Utils/report/idoneidadClass";
 
-/** Color y etiqueta por rango de idoneidad. */
-export function idoneidadBand(value: number): { color: string; label: string } {
-  const v = clamp(value);
-  if (v >= 66) return { color: "#16a34a", label: "IDONEIDAD ALTA" };
-  if (v >= 33) return { color: "#f59e0b", label: "IDONEIDAD MEDIA" };
-  return { color: "#dc2626", label: "IDONEIDAD BAJA" };
-}
+const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
 export default function Gauge({
   value,
   size = 200,
   className = "",
+  cuts = DEFAULT_CLASS_CUTS,
 }: {
   value: number;
   size?: number;
   className?: string;
+  /** 4 cortes (0–100 %) de las clases de idoneidad; por defecto los del modelo. */
+  cuts?: readonly number[];
 }) {
   const v = clamp(value);
   const cx = size / 2;
   const cy = size * 0.62;
   const r = size * 0.42;
-  const band = idoneidadBand(v);
+  const band = classifyIdoneidad(v, cuts);
 
   // Punto sobre el arco superior en la fracción t (0 = izquierda, 1 = derecha).
   const pt = (t: number): [number, number] => {
