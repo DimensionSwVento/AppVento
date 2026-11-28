@@ -110,7 +110,7 @@ export function rampForColor(
   bands: number = DEFAULT_QUANTILE_BANDS,
 ): [number, number, number][] {
   const [br, bg, bb] = hexToRgb(baseHex);
-  const [h0, s0, l0] = rgbToHsl(br, bg, bb);
+  const [h0, s0] = rgbToHsl(br, bg, bb);
   const n = Math.max(1, bands);
   // Destino del giro: el rojo más cercano (0 o 360) por el camino corto → tonos
   // cálidos crecientes = intensidad. Sweep del 82% para llegar casi al rojo arriba.

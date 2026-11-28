@@ -189,11 +189,14 @@ function GlobalParams({
   const [thr, setThr] = useState(String(calib.heatmap_threshold));
   const [saving, setSaving] = useState(false);
 
-  // Sincroniza si cambia el prop (tras cargar).
-  useEffect(() => {
+  // Re-sincroniza cuando cambia el prop `calib` (tras cargar/guardar). Patrón
+  // "ajustar estado en render" (sin effect) → no dispara set-state-in-effect.
+  const [prevCalib, setPrevCalib] = useState(calib);
+  if (prevCalib !== calib) {
+    setPrevCalib(calib);
     setCuts(calib.class_cuts.map(String));
     setThr(String(calib.heatmap_threshold));
-  }, [calib]);
+  }
 
   const setCut = (i: number, v: string) =>
     setCuts((cs) => cs.map((c, j) => (j === i ? v : c)));
