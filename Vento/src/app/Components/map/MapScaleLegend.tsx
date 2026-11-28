@@ -34,12 +34,17 @@ export default function MapScaleLegend({ escalaVarIds, meta }: Props) {
           const v = getVariableById(id);
           const color = mapComponent(id).color;
           const ramp = rampForColor(color, DEFAULT_QUANTILE_BANDS);
-          // Etiqueta = INTERVALO DE VALOR por banda ("Desde a hasta b"), con unidad.
-          // Backend: cortes/min/max reales; template: 0–1 con cortes uniformes.
+          // Etiqueta = INTERVALO DE VALOR por banda ("Desde a hasta b").
           const unit = v?.unidad ? ` ${v.unidad}` : "";
-          const fmt = (n: number) =>
-            `${Number.isInteger(n) ? n : n.toFixed(1)}${unit}`;
           const m = meta[id] ?? { cuts: [0.2, 0.4, 0.6, 0.8], min: 0, max: 1 };
+          // Si la variable NO tiene unidad real y la escala es NORMALIZADA (0–1),
+          // las etiquetas van en PORCENTAJE (0–100 %): un "0.5" no se entiende,
+          // "50 %" sí. Cuando el backend entrega valores+unidad reales, se muestran
+          // tal cual ("Desde 0 m hasta 300 m").
+          const isNormalized = !v?.unidad && m.min >= 0 && m.max <= 1;
+          const fmt = isNormalized
+            ? (n: number) => `${Math.round(n * 100)} %`
+            : (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}${unit}`;
           const labels = quantileRangeLabels(m.cuts, m.min, m.max, fmt);
           return (
             <div key={id}>

@@ -27,7 +27,7 @@ export default function NextStepButton({
       type="button"
       disabled={disabled}
       aria-disabled={disabled}
-      aria-label={`Siguiente paso: ${nextLabel}`}
+      aria-label={`Continuar a ${nextLabel}`}
       onClick={() => !disabled && goNext()}
       className={`group relative w-full overflow-hidden rounded-lg border-2 border-[#165170ff] bg-white px-4 py-3 text-left text-[#165170ff] shadow-md transition-all ${
         disabled
@@ -45,7 +45,7 @@ export default function NextStepButton({
             Siguiente paso
           </span>
           <span className="text-[14px] font-bold leading-tight">
-            {nextLabel}
+            Continuar a {nextLabel}
           </span>
           {disabled && blockedReason && (
             <span className="mt-0.5 text-[11px] font-medium text-amber-700">
