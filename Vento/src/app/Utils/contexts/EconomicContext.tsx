@@ -44,6 +44,18 @@ interface EconomicContextValue {
   setAddToReport: (b: boolean) => void;
   /** Restablece la configuración económica a los valores por defecto. */
   reset: () => void;
+  /** Rehidrata la config económica desde el borrador (B2). */
+  restore: (d: Partial<EconomicDraft>) => void;
+}
+
+/** Forma serializable de la config económica (para el borrador del flujo, B2). */
+export interface EconomicDraft {
+  capacidadNominal: number;
+  escenarioId: string;
+  horizonYears: number;
+  chartHidden: string[];
+  compareMode: boolean;
+  addToReport: boolean;
 }
 
 /** Capacidades nominales seleccionables (MW). */
@@ -77,6 +89,14 @@ export function EconomicProvider({ children }: { children: ReactNode }) {
     setCompareMode(false);
     setAddToReport(true);
   };
+  const restore = (d: Partial<EconomicDraft>) => {
+    if (typeof d.capacidadNominal === "number") setCapacidadNominal(d.capacidadNominal);
+    if (typeof d.escenarioId === "string") setEscenario(d.escenarioId);
+    if (typeof d.horizonYears === "number") setHorizonYears(d.horizonYears);
+    if (Array.isArray(d.chartHidden)) setChartHidden(new Set(d.chartHidden));
+    if (typeof d.compareMode === "boolean") setCompareMode(d.compareMode);
+    if (typeof d.addToReport === "boolean") setAddToReport(d.addToReport);
+  };
 
   const value = useMemo<EconomicContextValue>(
     () => ({
@@ -94,6 +114,7 @@ export function EconomicProvider({ children }: { children: ReactNode }) {
       addToReport,
       setAddToReport,
       reset,
+      restore,
     }),
     [capacidadNominal, escenarioId, horizonYears, chartHidden, compareMode, addToReport],
   );
