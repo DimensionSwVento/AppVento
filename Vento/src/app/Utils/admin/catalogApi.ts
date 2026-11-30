@@ -18,6 +18,7 @@ import {
   isExcluyente,
   replaceCatalogFromDb,
   patchCatalogVariable,
+  removeCatalogVariable,
   iconForVariable,
   requiredForVariable,
   aplicaEnForVariable,
@@ -33,7 +34,7 @@ import {
   ECONOMIC_SCENARIOS,
   PROJECTION_HORIZONS,
 } from "../economic/economicScenarios";
-import { applyDbWeights } from "../variables/variableWeights";
+import { applyDbWeights, patchDbWeight } from "../variables/variableWeights";
 import {
   CALC_SUMMARY_DEFAULTS,
   REPORT_CONTENT_DEFAULTS,
@@ -86,6 +87,9 @@ export interface AdminVariable {
   subcriterioId?: string;
   /** "Cómo se calcula" (método/fórmula, texto libre). Editable + ingestable. */
   metodoCalculo?: string;
+  /** B10: período (rango temporal del dato) y cobertura (alcance espacial). */
+  periodo?: string;
+  cobertura?: string;
   /** Ícono de la capa de mapa (`lucide:Name`). Asignable en admin. */
   iconKey?: string;
 }
@@ -102,17 +106,22 @@ export interface AdminEscenario {
   impacto?: string;
 }
 
-/** Aerogenerador por categoría (S/M/L). Potencia = RANGO REAL (Tabla 2 cliente);
- *  `potenciaMaxMW === 0` = sin tope (utility "1 MW o más"). Área/espaciamiento
- *  son TEMPLATE (el cliente no los envió). */
+/** Aerogenerador por categoría (S/M/L) — valores oficiales de D. Técnica.
+ *  `potenciaKw`: potencia nominal; `rotorDm`/`hubHm`: rotor y buje (m);
+ *  `elegibMinMw`/`elegibMaxMw`: capacidad de proyecto elegible (`elegibMaxMw === 0`
+ *  = sin tope); `turbinasPorHex`: nº por hex H3 res8; `maxTurbinasProyecto`: tope
+ *  duro por proyecto (`0` = sin tope). */
 export interface AdminTurbine {
   id: string;
   label: string;
   detail: string;
-  potenciaMinMW: number;
-  potenciaMaxMW: number;
-  areaPorAeroKm2: number;
-  espaciamientoM: number;
+  potenciaKw: number;
+  rotorDm: number;
+  hubHm: number;
+  elegibMinMw: number;
+  elegibMaxMw: number;
+  turbinasPorHex: number;
+  maxTurbinasProyecto: number;
 }
 
 export type { Norma, NormaEstado };
@@ -511,6 +520,8 @@ function buildVariableFromDb(a: AdminVariable): Variable {
     unidad: a.unidad || undefined,
     rango: a.rango || undefined,
     metodoCalculo: a.metodoCalculo || undefined,
+    periodo: a.periodo || undefined,
+    cobertura: a.cobertura || undefined,
     // Método de mapa: BD manda; si falta, se deriva por defecto.
     mapKind: a.mapKind || mapKindForVariable(a.id),
   };
@@ -522,11 +533,22 @@ export async function hydrateCatalog(): Promise<void> {
     fetchVariables("modelo"),
     fetchVariables("informativa"),
   ]);
+  // Las variables ECONÓMICAS (proyecciones macro, dimensión macroeconómica / master_id
+  // ECO-*) son INFORMATIVAS (no puntúan). Si una ingesta vieja las clasificó como
+  // "modelo", aquí se re-clasifican para que NO salgan como del modelo ni obligatorias
+  // (arregla prod sin re-ingerir). Ver metadata_ingest (_menu_tipo) para el fix de raíz.
+  const isEcon = (v: AdminVariable) =>
+    v.dimension === "macroeconomica" || (v.masterId || "").toUpperCase().startsWith("ECO");
+  const econAsInf = modelo
+    .filter(isEcon)
+    .map((v) => ({ ...v, tipo: "informativa" as VariableTipo, noCalculo: true }));
+  const modeloReal = modelo.filter((v) => !isEcon(v));
+  const infReal = [...inf, ...econAsInf];
   // Backend = catálogo VIVO del DB: reconstruye la lista (agrega las nuevas, quita
   // las que ya no están) → NADA hardcodeado se consume. Modular: si a futuro suben
   // más variables en la máster, aparecen solas. (Si el DB viniera vacío no
   // reemplaza — se llena al subir la máster.)
-  replaceCatalogFromDb(modelo.map(buildVariableFromDb), inf.map(buildVariableFromDb));
+  replaceCatalogFromDb(modeloReal.map(buildVariableFromDb), infReal.map(buildVariableFromDb));
   const all = [...modelo, ...inf];
   applyDbWeights(
     all.map((v) => ({ id: v.id, polaridad: v.polaridad, peso: v.peso })),
@@ -593,6 +615,9 @@ export async function updateVariable(
     // autoritativa, para que el cambio de enMapa/método/icono se vea al instante
     // sin esperar a un re-hydrate completo. Simétrico a la cache de template.
     patchCatalogVariable(id, buildVariableFromDb(updated));
+    // Reflejo INMEDIATO del peso (admin lo define, no la máster): actualiza el peso
+    // signado en vivo → el indicador "Suma/Resta/No aporta" cambia sin recargar.
+    patchDbWeight(id, updated.polaridad, updated.peso);
     return updated;
   }
   variablesStore = variablesStore.map((v) =>
@@ -610,6 +635,8 @@ export async function updateVariable(
   if (patch.unidad !== undefined) cp.unidad = patch.unidad;
   if (patch.rango !== undefined) cp.rango = patch.rango;
   if (patch.metodoCalculo !== undefined) cp.metodoCalculo = patch.metodoCalculo;
+  if (patch.periodo !== undefined) cp.periodo = patch.periodo;
+  if (patch.cobertura !== undefined) cp.cobertura = patch.cobertura;
   if (patch.descripcion !== undefined) cp.description = patch.descripcion;
   if (patch.fuente !== undefined) cp.fuente = patch.fuente;
   if (patch.masterId !== undefined) cp.masterId = patch.masterId;
@@ -617,6 +644,21 @@ export async function updateVariable(
   if (patch.aplicaEn === "mar" || patch.aplicaEn === "tierra") cp.aplicaEn = patch.aplicaEn;
   patchCatalogVariable(id, cp);
   return variablesStore.find((v) => v.id === id)!;
+}
+
+/** Elimina una variable INFORMATIVA. Las del MODELO no se eliminan (el backend
+ *  responde 409): el índice de idoneidad depende de ellas. */
+export async function deleteVariable(id: string): Promise<void> {
+  if (USE_BACKEND) {
+    await api(`/variables/${id}`, { method: "DELETE" });
+    // También la quitamos del CATÁLOGO en memoria (mapa/menú) → desaparece al
+    // instante, sin esperar un re-hydrate (back ya borró su metadata relacionada).
+    removeCatalogVariable(id);
+    return;
+  }
+  // Template: quita del store (solo informativa; protege las del modelo) y del catálogo.
+  variablesStore = variablesStore.filter((v) => !(v.id === id && v.tipo !== "modelo"));
+  removeCatalogVariable(id);
 }
 
 /** Actualiza el dataset asociado a una variable (nueva versión/carga). */
@@ -724,10 +766,13 @@ const turbinesStore: AdminTurbine[] = (
   id,
   label: AEROGENERADORES[id].label,
   detail: AEROGENERADORES[id].detail,
-  potenciaMinMW: AEROGENERADORES[id].potenciaMinMW,
-  potenciaMaxMW: AEROGENERADORES[id].potenciaMaxMW,
-  areaPorAeroKm2: AEROGENERADORES[id].areaPorAeroKm2,
-  espaciamientoM: AEROGENERADORES[id].espaciamientoM,
+  potenciaKw: AEROGENERADORES[id].potenciaKw,
+  rotorDm: AEROGENERADORES[id].rotorDm,
+  hubHm: AEROGENERADORES[id].hubHm,
+  elegibMinMw: AEROGENERADORES[id].elegibMinMw,
+  elegibMaxMw: AEROGENERADORES[id].elegibMaxMw,
+  turbinasPorHex: AEROGENERADORES[id].turbinasPorHex,
+  maxTurbinasProyecto: AEROGENERADORES[id].maxTurbinasProyecto,
 }));
 
 export async function fetchTurbines(): Promise<AdminTurbine[]> {
@@ -767,10 +812,13 @@ export async function createTurbine(
     id,
     label: body.label,
     detail: body.detail ?? "",
-    potenciaMinMW: body.potenciaMinMW ?? 0,
-    potenciaMaxMW: body.potenciaMaxMW ?? 0,
-    areaPorAeroKm2: body.areaPorAeroKm2 ?? 0,
-    espaciamientoM: body.espaciamientoM ?? 0,
+    potenciaKw: body.potenciaKw ?? 0,
+    rotorDm: body.rotorDm ?? 0,
+    hubHm: body.hubHm ?? 0,
+    elegibMinMw: body.elegibMinMw ?? 0,
+    elegibMaxMw: body.elegibMaxMw ?? 0,
+    turbinasPorHex: body.turbinasPorHex ?? 0,
+    maxTurbinasProyecto: body.maxTurbinasProyecto ?? 0,
   };
   turbinesStore.push(t);
   return t;
@@ -919,4 +967,80 @@ export async function requestMasterUpdate(
   if (input.mode === "scheduled") masterStatusStore = { ...masterStatusStore, scheduled: mv };
   else masterStatusStore = { ...masterStatusStore, current: mv, scheduled: null };
   return mv;
+}
+
+// ── CALIBRACIÓN: intervalos de normalización (hexagon_meta) + parámetros globales
+// Solo normalización/presentación (color, escala, bandas del informe, umbral del
+// heatmap). NO recalcula el índice del modelo (ese se calibra con pesos/polaridad
+// en Variables). Fuente única = backend; en modo template no hay datos → lista vacía.
+export type VarInterval = {
+  variable: string;      // nombre crudo de la columna (clave de hexagon_meta)
+  vmin: number;
+  vmax: number;
+  label: string;         // nombre legible (del catálogo, si casa)
+  dimension: string;
+  dimensionLabel: string;
+  mapKind: string;       // ""|area|escala|calor|interconectado → cómo se dibuja
+  enMapa: boolean;
+  clase: string;         // kind de parquet_column
+  usos: string;          // csv: mapa,heatmap,score,informe,detalle → cómo se usa
+  hasAnchor: boolean;    // tiene ancla oficial (restaurable)
+};
+
+export type CalibrationParams = {
+  class_cuts: number[];      // 4 cortes ascendentes (0–100 %) → 5 clases de idoneidad
+  heatmap_threshold: number; // umbral global por defecto del heatmap
+};
+
+export const CALIBRATION_DEFAULTS: CalibrationParams = {
+  class_cuts: [12.5, 37.5, 62.5, 87.5],
+  heatmap_threshold: 0,
+};
+
+/** Lista de intervalos por variable (con contexto para agrupar). */
+export async function fetchIntervals(): Promise<VarInterval[]> {
+  if (!USE_BACKEND) return [];
+  return api<VarInterval[]>("/intervals");
+}
+
+/** Edición manual del intervalo (PATCH, valida vmin<vmax en el backend). */
+export async function updateInterval(
+  variable: string,
+  vmin: number,
+  vmax: number,
+): Promise<{ variable: string; vmin: number; vmax: number }> {
+  return api(`/intervals/${encodeURIComponent(variable)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ vmin, vmax }),
+  });
+}
+
+/** Fija el intervalo al rango REAL de los datos (min/max actuales). */
+export async function recomputeInterval(
+  variable: string,
+): Promise<{ variable: string; vmin: number; vmax: number }> {
+  return api(`/intervals/${encodeURIComponent(variable)}/recompute`, { method: "POST" });
+}
+
+/** Restaura el ancla OFICIAL (snapshot de la última ingesta de minmax_anchors). */
+export async function restoreIntervalAnchor(
+  variable: string,
+): Promise<{ variable: string; vmin: number; vmax: number }> {
+  return api(`/intervals/${encodeURIComponent(variable)}/restore-anchor`, { method: "POST" });
+}
+
+/** Parámetros globales de calibración (bandas + umbral), con defaults fusionados. */
+export async function fetchCalibration(): Promise<CalibrationParams> {
+  if (!USE_BACKEND) return { ...CALIBRATION_DEFAULTS };
+  const raw = await api<Partial<CalibrationParams>>("/calibration");
+  return { ...CALIBRATION_DEFAULTS, ...(raw ?? {}) };
+}
+
+/** Persiste los parámetros globales (PATCH admin) y los devuelve fusionados. */
+export async function updateCalibration(p: CalibrationParams): Promise<CalibrationParams> {
+  const raw = await api<Partial<CalibrationParams>>("/calibration", {
+    method: "PATCH",
+    body: JSON.stringify(p),
+  });
+  return { ...CALIBRATION_DEFAULTS, ...(raw ?? {}) };
 }

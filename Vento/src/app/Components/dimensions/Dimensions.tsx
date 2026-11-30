@@ -92,7 +92,7 @@ export default function Dimensions() {
 
   // catalogReady: en modo backend, `VARIABLES` se hidrata desde BD; al cambiar,
   // recomputamos el menú para reflejar el catálogo vivo.
-  const { catalogReady } = useVariables();
+  const { catalogReady, isActive } = useVariables();
   const econActive = useActiveEconomicVariables();
 
   // Menú completo = variables de MODELO (switch BLOQUEADO, siempre activas) +
@@ -180,9 +180,10 @@ export default function Dimensions() {
                 </li>
                 <li>
                   <span className="font-semibold text-violet-700">● Informativas:</span>{" "}
-                  complementan el análisis. Puedes incluirlas en el informe y visualizar
-                  algunas en el mapa; también activar las proyecciones económicas y el
-                  marco normativo.
+                  tú eliges cuáles analizar. No <strong>puntúan</strong>: aportan contexto
+                  y <strong>no modifican el índice de idoneidad</strong>. Puedes incluirlas
+                  en el informe y visualizar algunas en el mapa; también activar las
+                  proyecciones económicas y el marco normativo.
                 </li>
                 <li>
                   <span className="font-semibold text-red-700">● Excluyentes:</span>{" "}
@@ -253,14 +254,29 @@ export default function Dimensions() {
             // Botón del módulo DENTRO de la card (petición cliente): económica y
             // regulatoria llevan el disparador de su modal bajo sus switches.
             const footer =
-              // Económica: el disparador del panel solo aparece si hay ≥1 variable
-              // económica ACTIVA (planning: "si hay por lo menos una activar un panel").
-              d.id === "macroeconomica" && econActive.length > 0 ? (
-                <ModuleButton
-                  onClick={() => setEconOpen(true)}
-                  label="Ver análisis prospectivo"
-                  icon="M4 19V5m0 14h16M8 15l3-3 2 2 4-5"
-                />
+              // Económica (H14/H15): el disparador SIEMPRE se muestra; queda INACTIVO
+              // si no hay ≥1 variable económica activa, con label + ℹ️ que explica qué
+              // hacer (antes se ocultaba y el usuario no sabía cómo habilitarlo).
+              d.id === "macroeconomica" ? (
+                <div className="flex flex-col gap-1.5">
+                  <ModuleButton
+                    onClick={() => setEconOpen(true)}
+                    label="Ver análisis prospectivo"
+                    icon="M4 19V5m0 14h16M8 15l3-3 2 2 4-5"
+                    disabled={econActive.length === 0}
+                    title={
+                      econActive.length === 0
+                        ? "Activa al menos una variable económica para generar las proyecciones"
+                        : undefined
+                    }
+                  />
+                  {econActive.length === 0 && (
+                    <p className="flex items-start gap-1 text-[10px] leading-snug text-gray-500">
+                      <span aria-hidden="true">ℹ️</span>
+                      Activa al menos una variable económica para generar las proyecciones.
+                    </p>
+                  )}
+                </div>
               ) : d.id === "regulatoria" ? (
                 <ModuleButton
                   onClick={() => setRegOpen(true)}
@@ -297,6 +313,18 @@ export default function Dimensions() {
 
       {/* Botón Siguiente paso fijo al fondo, sin bordes redondeados, sin padding/margen */}
       <div className="shrink-0">
+        {/* H21: recordatorio NO bloqueante antes de ir al informe — sugiere activar
+            al menos una proyección económica o un marco regulatorio para enriquecerlo. */}
+        {econActive.length === 0 &&
+          normaVars.filter((n) => isActive(n.id)).length === 0 && (
+            <p className="mb-2 flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800">
+              <span aria-hidden="true">⚠️</span>
+              <span>
+                Para enriquecer el informe, activa al menos una <b>proyección económica</b> o
+                un <b>marco regulatorio</b> (opcional: puedes continuar igual).
+              </span>
+            </p>
+          )}
         <NextStepButton />
       </div>
     </div>
@@ -311,16 +339,22 @@ function ModuleButton({
   onClick,
   label,
   icon,
+  disabled = false,
+  title,
 }: {
   onClick: () => void;
   label: string;
   icon: string;
+  disabled?: boolean;
+  title?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#165170ff]/30 py-1.5 text-[12px] font-semibold text-[#165170ff] hover:bg-[#165170ff]/5"
+      disabled={disabled}
+      title={title}
+      className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#165170ff]/30 py-1.5 text-[12px] font-semibold text-[#165170ff] hover:bg-[#165170ff]/5 disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400 disabled:hover:bg-transparent"
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path strokeLinecap="round" strokeLinejoin="round" d={icon} />

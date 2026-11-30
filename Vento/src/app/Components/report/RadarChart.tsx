@@ -47,8 +47,8 @@ export default function RadarChart({
       className={className}
       style={{ fontFamily: "Helvetica, Arial, sans-serif" }}
       role="img"
-      aria-label={`Radar de idoneidad por dimensión: ${axes
-        .map((a) => `${a.label} ${Math.round(a.value)} de 100`)
+      aria-label={`Radar de idoneidad por dimensión (porcentaje): ${axes
+        .map((a) => `${a.label} ${Math.round(a.value)} %`)
         .join(", ")}`}
     >
       {/* Anillos de la cuadrícula */}
@@ -62,21 +62,6 @@ export default function RadarChart({
         />
       ))}
 
-      {/* ESCALA: valor (0–100) de cada aro, sobre el eje vertical (hacia arriba),
-          para leer qué significa cada anillo. */}
-      {levels.map((lv) => (
-        <text
-          key={`scale-${lv}`}
-          x={cx + 3}
-          y={cy - R * lv}
-          fontSize={9}
-          fill="#111827"
-          fontWeight={700}
-          dominantBaseline="middle"
-        >
-          {Math.round(lv * 100)}
-        </text>
-      ))}
 
       {/* Ejes radiales — cada uno en el color de su dimensión */}
       {axes.map((a, i) => {
@@ -126,10 +111,33 @@ export default function RadarChart({
         const [x, y] = point(i, R * clamp01(a.value / 100));
         return (
           <circle key={i} cx={x} cy={y} r={3.5} fill={a.color ?? "#165170"}>
-            <title>{`${a.label}: ${a.value.toFixed(1)} / 100`}</title>
+            <title>{`${a.label}: ${a.value.toFixed(1)} % de idoneidad`}</title>
           </circle>
         );
       })}
+
+      {/* ESCALA ("regla"): valor PORCENTUAL (0–100 %) de cada aro. Se dibuja AL FRENTE
+          (después de las zonas de datos, que son semitransparentes y antes la tapaban →
+          "el radar general no tenía regla") y DESPLAZADA del eje vertical hacia la
+          derecha, para no montarse sobre el eje/los datos de la dimensión superior y no
+          estorbar la medición. Halo blanco (paint-order) para que se lea sobre cualquier
+          color de zona. */}
+      {levels.map((lv) => (
+        <text
+          key={`scale-${lv}`}
+          x={cx + 10}
+          y={cy - R * lv}
+          fontSize={9}
+          fill="#111827"
+          fontWeight={700}
+          dominantBaseline="middle"
+          stroke="#ffffff"
+          strokeWidth={2.5}
+          paintOrder="stroke"
+        >
+          {`${Math.round(lv * 100)}%`}
+        </text>
+      ))}
 
       {/* Etiquetas de cada eje */}
       {axes.map((a, i) => {

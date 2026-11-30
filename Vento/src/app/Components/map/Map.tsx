@@ -1489,6 +1489,7 @@ export default function MapView() {
     extraCells,
     selectionCenter,
     displayRes,
+    layerRes,
     effectiveSymbols,
     mapDisabledIds,
     mapNature,

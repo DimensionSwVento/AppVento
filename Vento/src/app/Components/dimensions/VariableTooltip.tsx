@@ -13,7 +13,15 @@ import { dbField } from "../../Utils/audit";
  *    del peso en `variableWeights.ts`)
  * Cierra con ESC, click fuera o segundo click sobre el icono.
  */
-export default function VariableTooltip({ variable }: { variable: Variable }) {
+export default function VariableTooltip({
+  variable,
+  onOpenDetail,
+}: {
+  variable: Variable;
+  /** Si se pasa, el click en ℹ abre el DETALLE completo (fuente/origen) en vez del
+   *  popover chico — es el cuadro que daba el panel de variables seleccionadas. */
+  onOpenDetail?: (id: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const popoverId = useId();
@@ -54,10 +62,10 @@ export default function VariableTooltip({ variable }: { variable: Variable }) {
       <button
         type="button"
         aria-label={`Información sobre ${variable.label}`}
-        aria-expanded={open}
-        aria-controls={popoverId}
-        onClick={() => setOpen((v) => !v)}
-        className="text-gray-400 hover:text-gray-600"
+        aria-expanded={onOpenDetail ? undefined : open}
+        aria-controls={onOpenDetail ? undefined : popoverId}
+        onClick={() => (onOpenDetail ? onOpenDetail(variable.id) : setOpen((v) => !v))}
+        className="text-gray-400 hover:text-[#165170]"
       >
         <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
           <path

@@ -13,11 +13,10 @@ import {
   type AdminTurbine,
 } from "../../Utils/admin/catalogApi";
 
-/** Formatea el rango de potencia por aerogenerador (max 0 = sin tope, "utility"). */
-function potenciaRange(t: AdminTurbine): string {
-  const min = t.potenciaMinMW;
-  if (t.potenciaMaxMW && t.potenciaMaxMW > 0) return `${min} – ${t.potenciaMaxMW} MW`;
-  return `${min} MW o más`;
+/** Rango de capacidad de PROYECTO elegible (max 0 = sin tope superior). */
+function elegibRange(t: AdminTurbine): string {
+  if (!t.elegibMaxMw || t.elegibMaxMw <= 0) return `≥ ${t.elegibMinMw} MW`;
+  return `${t.elegibMinMw} – ${t.elegibMaxMw} MW`;
 }
 
 export default function AdminTurbinasPage() {
@@ -52,10 +51,13 @@ export default function AdminTurbinasPage() {
       await updateTurbine(t.id, {
         label: t.label,
         detail: t.detail,
-        potenciaMinMW: t.potenciaMinMW,
-        potenciaMaxMW: t.potenciaMaxMW,
-        areaPorAeroKm2: t.areaPorAeroKm2,
-        espaciamientoM: t.espaciamientoM,
+        potenciaKw: t.potenciaKw,
+        rotorDm: t.rotorDm,
+        hubHm: t.hubHm,
+        elegibMinMw: t.elegibMinMw,
+        elegibMaxMw: t.elegibMaxMw,
+        turbinasPorHex: t.turbinasPorHex,
+        maxTurbinasProyecto: t.maxTurbinasProyecto,
       });
       toast.success("Aerogenerador actualizado");
     }
@@ -77,7 +79,7 @@ export default function AdminTurbinasPage() {
         <div className="flex h-full w-full flex-col" />
       </SideBar>
       <div className="flex-1 overflow-y-auto bg-white">
-        <div className="mx-auto w-full max-w-4xl px-8 py-10">
+        <div className="mx-auto w-full max-w-5xl px-8 py-10">
           <h1 className="text-2xl font-semibold text-gray-800">Administración</h1>
           <AdminNav />
 
@@ -85,9 +87,9 @@ export default function AdminTurbinasPage() {
             <div>
               <h2 className="text-lg font-semibold text-gray-800">Aerogeneradores</h2>
               <p className="text-sm text-gray-500">
-                Categorías de turbina (S/M/L) y sus especificaciones de ingeniería.
-                Alimentan el cálculo de nº de turbinas y área por capacidad. No vienen
-                del cliente: se definen aquí.
+                Categorías de turbina (S/M/L) con los parámetros de D. Técnica: potencia,
+                rotor, buje, capacidad de proyecto elegible y turbinas por hexágono H3 res8.
+                Alimentan el nº de turbinas, la elegibilidad por capacidad y el área.
               </p>
             </div>
             <button
@@ -109,8 +111,8 @@ export default function AdminTurbinasPage() {
                 <thead className="bg-gray-50 text-left text-gray-500">
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">Aerogenerador</th>
-                    <th className="px-4 py-2.5 font-semibold">Potencia/unidad</th>
-                    <th className="px-4 py-2.5 font-semibold">Área · espaciamiento</th>
+                    <th className="px-4 py-2.5 font-semibold">Potencia · rotor · buje</th>
+                    <th className="px-4 py-2.5 font-semibold">Elegibilidad · turbinas/hex</th>
                     <th className="px-4 py-2.5 font-semibold text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -124,9 +126,12 @@ export default function AdminTurbinasPage() {
                         </p>
                         <p className="text-xs text-gray-500">{t.detail}</p>
                       </td>
-                      <td className="px-4 py-2.5 text-gray-600">{potenciaRange(t)}</td>
                       <td className="px-4 py-2.5 text-gray-600">
-                        {t.areaPorAeroKm2} km² · {t.espaciamientoM} m
+                        {t.potenciaKw} kW · Ø{t.rotorDm} m · buje {t.hubHm} m
+                      </td>
+                      <td className="px-4 py-2.5 text-gray-600">
+                        {elegibRange(t)} · {t.turbinasPorHex}/hex
+                        {t.maxTurbinasProyecto > 0 ? ` · máx ${t.maxTurbinasProyecto}/proy.` : ""}
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         <button
@@ -230,10 +235,13 @@ function TurbineModal({
   const [id, setId] = useState(turbine?.id ?? "");
   const [label, setLabel] = useState(turbine?.label ?? "");
   const [detail, setDetail] = useState(turbine?.detail ?? "");
-  const [potenciaMinMW, setMin] = useState<number>(turbine?.potenciaMinMW ?? 0);
-  const [potenciaMaxMW, setMax] = useState<number>(turbine?.potenciaMaxMW ?? 0);
-  const [areaPorAeroKm2, setArea] = useState<number>(turbine?.areaPorAeroKm2 ?? 0);
-  const [espaciamientoM, setEsp] = useState<number>(turbine?.espaciamientoM ?? 0);
+  const [potenciaKw, setPot] = useState<number>(turbine?.potenciaKw ?? 0);
+  const [rotorDm, setRotor] = useState<number>(turbine?.rotorDm ?? 0);
+  const [hubHm, setHub] = useState<number>(turbine?.hubHm ?? 0);
+  const [elegibMinMw, setElegMin] = useState<number>(turbine?.elegibMinMw ?? 0);
+  const [elegibMaxMw, setElegMax] = useState<number>(turbine?.elegibMaxMw ?? 0);
+  const [turbinasPorHex, setPorHex] = useState<number>(turbine?.turbinasPorHex ?? 0);
+  const [maxTurbinasProyecto, setMaxProy] = useState<number>(turbine?.maxTurbinasProyecto ?? 0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -244,6 +252,10 @@ function TurbineModal({
       setError(`Ya existe un aerogenerador con id "${tid}".`);
       return;
     }
+    if (elegibMaxMw > 0 && elegibMaxMw < elegibMinMw) {
+      setError("La capacidad máxima elegible no puede ser menor que la mínima.");
+      return;
+    }
     setError(null);
     setSaving(true);
     try {
@@ -252,10 +264,13 @@ function TurbineModal({
           id: tid || label.trim(),
           label,
           detail,
-          potenciaMinMW,
-          potenciaMaxMW,
-          areaPorAeroKm2,
-          espaciamientoM,
+          potenciaKw,
+          rotorDm,
+          hubHm,
+          elegibMinMw,
+          elegibMaxMw,
+          turbinasPorHex,
+          maxTurbinasProyecto,
         },
         isNew,
       );
@@ -275,7 +290,7 @@ function TurbineModal({
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
-        className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
       >
         <h3 className="mb-4 text-base font-semibold text-gray-800">
           {isNew ? "Crear aerogenerador" : "Editar aerogenerador"}
@@ -310,21 +325,47 @@ function TurbineModal({
         <input
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
-          className="mb-3 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-[#1B4F6A]"
+          className="mb-4 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-[#1B4F6A]"
         />
 
-        <div className="mb-3 grid grid-cols-2 gap-3">
-          <NumField label="Potencia mín. (MW)" value={potenciaMinMW} onChange={setMin} />
+        {/* Specs físicas */}
+        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+          Especificaciones de la turbina
+        </p>
+        <div className="mb-4 grid grid-cols-3 gap-3">
+          <NumField label="Potencia (kW)" value={potenciaKw} onChange={setPot} />
+          <NumField label="Rotor Ø (m)" value={rotorDm} onChange={setRotor} />
+          <NumField label="Buje H (m)" value={hubHm} onChange={setHub} />
+        </div>
+
+        {/* Elegibilidad por capacidad de proyecto */}
+        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+          Elegibilidad por capacidad del proyecto (MW)
+        </p>
+        <div className="mb-4 grid grid-cols-2 gap-3">
+          <NumField label="Capacidad mín. (MW)" value={elegibMinMw} onChange={setElegMin} />
           <NumField
-            label="Potencia máx. (MW · 0 = sin tope)"
-            value={potenciaMaxMW}
-            onChange={setMax}
+            label="Capacidad máx. (MW · 0 = sin tope)"
+            value={elegibMaxMw}
+            onChange={setElegMax}
           />
-          <NumField label="Área por aero (km²)" value={areaPorAeroKm2} onChange={setArea} />
+        </div>
+
+        {/* Distribución / área */}
+        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+          Distribución (grid sobre hex H3 res8)
+        </p>
+        <div className="mb-4 grid grid-cols-2 gap-3">
           <NumField
-            label="Espaciamiento (m)"
-            value={espaciamientoM}
-            onChange={setEsp}
+            label="Turbinas por hex (res8)"
+            value={turbinasPorHex}
+            onChange={setPorHex}
+            step="1"
+          />
+          <NumField
+            label="Máx. por proyecto (0 = sin tope)"
+            value={maxTurbinasProyecto}
+            onChange={setMaxProy}
             step="1"
           />
         </div>

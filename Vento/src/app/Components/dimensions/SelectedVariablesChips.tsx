@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useVariables } from "../../Utils/contexts/VariablesContext";
 import { useAprincipal } from "../../Utils/contexts/AccionPrincipalContext";
 import {
@@ -397,12 +398,16 @@ export function InfoPopover({
   const bg = colorForVariable(variable.id);
   const detalle = variableDetail(variable);
 
-  return (
+  // Portal a <body>: la subpágina (overflow-y-auto + backdrop-blur = ancestro con
+  // filter) ANCLABA/RECORTABA el popover. Con portal + `fixed` sale del contenedor
+  // y flota sobre toda la vista (igual que ConfirmDialog).
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div
       id="selected-vars-info"
       ref={ref}
       role="tooltip"
-      className="absolute bottom-4 left-4 z-20 w-[36rem] max-w-[calc(100%-2rem)] rounded-lg bg-white shadow-xl ring-1 ring-black/5"
+      className="fixed right-4 top-16 md:top-auto md:bottom-4 z-[80] w-[36rem] max-w-[calc(100%-2rem)] rounded-lg bg-white shadow-xl ring-1 ring-black/5"
     >
       <header className="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
         <h3 className="text-sm font-bold text-[#383838]">
@@ -532,6 +537,17 @@ export function InfoPopover({
                   </a>
                 </p>
               )}
+              {/* B10: período (rango temporal) y cobertura (alcance espacial). */}
+              {variable.periodo && (
+                <p className="mt-2 text-[11px] text-gray-500">
+                  Período: <span className="text-gray-700">{variable.periodo}</span>
+                </p>
+              )}
+              {variable.cobertura && (
+                <p className="mt-1 text-[11px] text-gray-500">
+                  Cobertura: <span className="text-gray-700">{variable.cobertura}</span>
+                </p>
+              )}
               <p className="mt-3 text-[11px] text-gray-500">
                 Código de la variable:{" "}
                 <span className="font-mono text-gray-700">
@@ -575,7 +591,8 @@ export function InfoPopover({
           </button>
         </footer>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -25,7 +25,7 @@ export default function NextStepFloatingCard() {
         type="button"
         onClick={goNext}
         className="group relative w-[15rem] overflow-hidden rounded-lg border-2 border-[#165170ff] bg-white px-3 py-2.5 text-left text-[#165170ff] shadow-lg shadow-black/15 transition-all duration-200 motion-safe:hover:-translate-y-[1px] hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#165170ff] motion-safe:animate-[vento-cta-in_220ms_ease-out]"
-        aria-label={`Siguiente paso: ${nextLabel} con ${label}`}
+        aria-label={`Continuar a ${nextLabel} con ${label}`}
         data-testid="next-step-cta"
       >
         <span
@@ -36,7 +36,7 @@ export default function NextStepFloatingCard() {
           Siguiente paso
         </span>
         <span className="mt-0.5 flex items-center justify-between gap-2 text-[12px] font-bold leading-tight">
-          <span>{nextLabel}</span>
+          <span>Continuar a {nextLabel}</span>
           <span
             className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#165170ff] text-[11px] text-white transition-transform duration-200 group-hover:translate-x-0.5"
             aria-hidden="true"

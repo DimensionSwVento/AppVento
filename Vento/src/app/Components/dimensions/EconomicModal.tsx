@@ -379,16 +379,17 @@ export default function EconomicModal({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={reset}
+            title="Vuelve a activar todas las variables para la proyección"
             className="rounded-full border border-gray-300 px-4 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50"
           >
-            Restablecer
+            Proyección con todas las variables
           </button>
           <button
             type="button"
             onClick={onClose}
             className="rounded-full bg-[#165170ff] px-5 py-1.5 text-xs font-semibold text-white hover:bg-[#1e6a8c]"
           >
-            Guardar configuración
+            Guardar análisis seleccionado
           </button>
         </div>
       </div>

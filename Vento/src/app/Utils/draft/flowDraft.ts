@@ -12,6 +12,7 @@
  */
 import type { Aprincipal } from "../contexts/AccionPrincipalContext";
 import type { CaracteristicasState } from "../contexts/CaracteristicasContext";
+import type { EconomicDraft } from "../contexts/EconomicContext";
 
 export interface FlowDraft {
   sub: string;
@@ -19,6 +20,8 @@ export interface FlowDraft {
   selectedHexes: string[];
   activeVariables: string[];
   caracteristicas: CaracteristicasState;
+  /** Config del análisis económico (B2): escenario, horizonte, comparar, etc. */
+  economic?: EconomicDraft;
   savedAt: number;
 }
 

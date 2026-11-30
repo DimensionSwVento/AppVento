@@ -90,20 +90,24 @@ export function useMapSelection({
   const toggleHex = useCallback(
     (h3Index: string) => {
       if (!canSelect) return; // US03-AC12 — selección sólo en fase "seleccion-area"
-      // Piso de resolución: sólo se selecciona con el mapa suficientemente
-      // acercado (res ≥ MIN_SELECTION_H3_RES). Evita el bug de anidamiento al
-      // cruzar niveles de zoom. El aviso "acércate" lo muestra Map.tsx.
-      if (zoomToH3Res(viewStateRef.current.zoom) < MIN_SELECTION_H3_RES) return;
-      // Zonas prohibidas / excluidas (gris sólido) no son seleccionables.
-      if (isHexBanned(h3Index)) return;
       // Cualquier toggle manual saca al hex del set "vino del search".
       searchHexesRef.current.delete(h3Index);
       const isRemoving = selectedHexes.has(h3Index);
-      // Restricción de cercanía: no se puede añadir un hex demasiado lejos del
-      // área ya elegida. Avisa (onRejectFar) en vez de fallar en silencio.
-      if (!isRemoving && !canAddHexToSelection(h3Index, selectedHexes)) {
-        onRejectFar?.();
-        return;
+      // F3: QUITAR un hex de la selección se permite SIEMPRE. Las guardas (piso de
+      // zoom, zona prohibida, cercanía) solo aplican al AÑADIR — antes bloqueaban
+      // también el borrado (p.ej. tras alejar el zoom no se podía deseleccionar).
+      if (!isRemoving) {
+        // Piso de resolución: sólo se AÑADE con el mapa suficientemente acercado
+        // (res ≥ MIN_SELECTION_H3_RES). Evita el bug de anidamiento al cruzar zoom.
+        if (zoomToH3Res(viewStateRef.current.zoom) < MIN_SELECTION_H3_RES) return;
+        // Zonas prohibidas / excluidas (gris sólido) no son seleccionables.
+        if (isHexBanned(h3Index)) return;
+        // Restricción de cercanía: no se puede añadir un hex demasiado lejos del
+        // área ya elegida. Avisa (onRejectFar) en vez de fallar en silencio.
+        if (!canAddHexToSelection(h3Index, selectedHexes)) {
+          onRejectFar?.();
+          return;
+        }
       }
       setSelectedHexes((prev) => {
         const next = new Set(prev);
