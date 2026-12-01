@@ -230,11 +230,11 @@ function GlobalParams({
   const inputCls =
     "w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-[#165170]";
 
-  // Etiqueta de cada corte = frontera entre dos clases contiguas (de menor a mayor).
-  // IDONEIDAD_CLASSES va de MAYOR a menor → la clase baja del corte i es la de índice
-  // (3 - i) y la alta (2 - i).
+  // Etiqueta del corte i: límite entre las dos clases adyacentes.
+  // IDONEIDAD_CLASSES está en orden favorable→poco favorable; los límites suben
+  // de izquierda a derecha, así que las clases a cada lado son [4-i] y [3-i].
   const cutLabel = (i: number) =>
-    `${IDONEIDAD_CLASSES[3 - i].label} → ${IDONEIDAD_CLASSES[2 - i].label}`;
+    `${IDONEIDAD_CLASSES[4 - i].label} → ${IDONEIDAD_CLASSES[3 - i].label}`;
 
   return (
     <div className="rounded-lg border border-gray-200 p-4">

@@ -40,6 +40,15 @@ body {
   display: block !important;
 }
 
+/*
+ * Toggle de "En mapa" en la tabla admin de variables. La advertencia "sin datos"
+ * comparte la fila y puede comprimir el switch; mantenemos el track de ancho fijo
+ * para que el thumb no se salga de su carril.
+ */
+button[aria-pressed][class*="h-5"][class*="w-10"] {
+  flex: 0 0 2.5rem;
+}
+
 @keyframes vento-cta-in {
   from {
     opacity: 0;
