@@ -1,7 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import { cellToBoundary, cellToChildren, getResolution } from "h3-js";
+import {
+  cellToBoundary,
+  cellToChildren,
+  cellToParent,
+  getResolution,
+} from "h3-js";
 import { viridis, dimensionHexScore } from "../../Utils/report/heatmapPalette";
 import { useAreaHexData } from "../../Utils/report/useAreaHexData";
 import { USE_PLACEHOLDER_FALLBACK } from "../../Utils/projectData";
@@ -29,17 +34,26 @@ export default function AreaMiniMap({
   // Datos reales del área (modo backend). Sirve para el color real por hex.
   const areaData = useAreaHexData(selectedHexes, true);
 
-  // Expandir a res-8 (como el heatmap del mapa) para el look "enfocado".
-  // Se guarda el hex ORIGEN (el seleccionado) para leer su score real del backend
-  // (que viene keyeado por el hex seleccionado, no por sus hijos res-8).
+  // El mapa del informe SIEMPRE pinta exactamente res-8: las celdas más gruesas
+  // se expanden y las más finas se agregan a su padre res-8. `source` conserva
+  // el hex seleccionado para buscar el score real devuelto por el backend.
+  // Deduplicar evita dibujar varias veces un mismo hex res-8 si la selección
+  // contiene celdas de distintas resoluciones que se solapan.
   const cells = useMemo(() => {
-    const out: { cell: string; source: string }[] = [];
+    const byCell = new Map<string, string>();
     for (const h of selectedHexes) {
       const res = getResolution(h);
-      if (res >= 8) out.push({ cell: h, source: h });
-      else for (const c of cellToChildren(h, 8)) out.push({ cell: c, source: h });
+      const normalized =
+        res === 8
+          ? [h]
+          : res < 8
+            ? cellToChildren(h, 8)
+            : [cellToParent(h, 8)];
+      for (const cell of normalized) {
+        if (!byCell.has(cell)) byCell.set(cell, h);
+      }
     }
-    return out;
+    return Array.from(byCell, ([cell, source]) => ({ cell, source }));
   }, [selectedHexes]);
 
   const geom = useMemo(() => {
