@@ -8,6 +8,9 @@ import { COLOMBIA_POLYGONS } from "../../Utils/h3/h3Resolution";
  * que indica DÓNDE se ubica el centro del mapa grande. Se sincroniza con el
  * DESLIZAMIENTO (el marcador sigue el centro), NO con el zoom (el marco de Colombia
  * no cambia de tamaño). Liviano (SVG), sin un segundo MapLibre.
+ *
+ * Su renderizado visible se controla en Map.tsx: no se monta durante la pestaña
+ * Informe, porque esa esquina está ocupada por el panel de informes/variables.
  */
 interface Props {
   /** Centro actual del mapa grande (del viewState). */
