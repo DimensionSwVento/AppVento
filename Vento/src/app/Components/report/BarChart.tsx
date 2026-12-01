@@ -4,9 +4,9 @@
  * el radar no puede dibujar). Colores hex inline para capturarse limpio en el
  * PDF (html2canvas-pro), igual que RadarChart/PieChart.
  *
- * B8: lectura PORCENTUAL (0–100 %) con color por dimensión y un EJE de referencia
- * (0·25·50·75·100 %) con sus etiquetas, para que cada barra se interprete sobre
- * una escala explícita.
+ * B8: lectura PORCENTUAL (0–100 %) con color por dimensión y un eje explícito
+ * de referencia. Se reserva más ancho para las etiquetas largas del criterio;
+ * a cambio, las barras quedan más compactas y no se recortan los nombres.
  */
 type Bar = { label: string; value: number; color?: string }; // value en escala 0–100; color por dimensión
 
@@ -25,11 +25,13 @@ export default function BarChart({
 
   const rowH = 22;
   const gap = 10;
-  const padL = 92; // espacio para etiquetas ("Socioeconómica")
-  const padR = 40; // espacio para el valor ("100 %")
+  // Más espacio a la izquierda para criterios/subcriterios largos (p. ej.
+  // "Falta de gobernanza..."); la lista de origen conserva el nombre completo.
+  const padL = 156;
+  const padR = 40;
   const padY = 8;
-  const axisH = 22; // franja inferior para las etiquetas del eje (0–100 %)
-  const barW = width - padL - padR;
+  const axisH = 22;
+  const barW = Math.max(48, width - padL - padR);
   const barsBottom = padY + data.length * rowH + (data.length - 1) * gap;
   const height = barsBottom + axisH;
   const xFor = (pct: number) => padL + (pct / 100) * barW;
@@ -44,7 +46,7 @@ export default function BarChart({
         .join(", ")}`}
     >
       {/* Rejilla de referencia: líneas verticales en 0·25·50·75·100 % detrás de
-          las barras, para leer cada valor sobre la escala. */}
+          las barras, para leer cada barra sobre la escala. */}
       {TICKS.map((t) => (
         <line
           key={`grid-${t}`}
@@ -68,12 +70,13 @@ export default function BarChart({
             <text
               x={padL - 6}
               y={mid}
-              fontSize={13}
+              fontSize={11}
               fill="#4b5563"
               fontWeight={600}
               textAnchor="end"
               dominantBaseline="middle"
             >
+              <title>{d.label}</title>
               {d.label}
             </text>
             <rect x={padL} y={mid - 5} width={barW} height={10} rx={5} fill="#e5e7eb" />
@@ -83,7 +86,7 @@ export default function BarChart({
             <text
               x={padL + barW + 4}
               y={mid}
-              fontSize={13}
+              fontSize={12}
               fill={color}
               fontWeight={700}
               dominantBaseline="middle"
