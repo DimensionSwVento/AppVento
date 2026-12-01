@@ -49,10 +49,8 @@ button[aria-pressed][class*="h-5"][class*="w-10"] {
   flex: 0 0 2.5rem;
 }
 
-/* En el desglose por subcriterio, las guías de escala pertenecen al radar.
-   Si el fallback está dibujando barras, esconder solo las guías externas; las
-   líneas de referencia propias del BarChart y la rejilla del RadarChart siguen. */
-.relative.mt-2:has(> .pointer-events-none):has(svg[aria-label^="Idoneidad por dimensión"]) > .pointer-events-none {
+/* El eje auxiliar con líneas negras se usa en el radar por subcriterio, no en barras. */
+.relative.mt-2:has(> .pointer-events-none):not(:has(svg[aria-label^="Radar de idoneidad"])) > .pointer-events-none {
   display: none;
 }
 
