@@ -49,6 +49,11 @@ button[aria-pressed][class*="h-5"][class*="w-10"] {
   flex: 0 0 2.5rem;
 }
 
+/* El eje auxiliar con líneas negras se usa en el radar por subcriterio, no en barras. */
+.relative.mt-2:has(> .pointer-events-none):not(:has(svg[aria-label^="Radar de idoneidad"])) > .pointer-events-none {
+  display: none;
+}
+
 @keyframes vento-cta-in {
   from {
     opacity: 0;
