@@ -4,6 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import DimensionCard from "./DimensionCard";
 import { InfoPopover } from "./SelectedVariablesChips";
 import EconomicModal from "./EconomicModal";
+import {
+  NORMA_CATEGORIAS,
+  categoriaDeNorma,
+  normaCategoriaVarId,
+} from "../../Utils/variables/normasCategorias";
 import RegulatoryModal from "./RegulatoryModal";
 import { fetchMenuVariables, fetchNormas } from "../../Utils/admin/catalogApi";
 import NextStepButton from "../ui/NextStepButton";
@@ -56,40 +61,55 @@ export default function Dimensions() {
     let alive = true;
     fetchMenuVariables()
       .then((v) => alive && setMenuVars(v))
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
     };
   }, []);
 
-  // Normas regulatorias → variables informativas de la dimensión "regulatoria",
-  // para que se muestren como switches en su DimensionCard igual que las demás
-  // (informativas, no puntúan). Vienen del backend (InfoVariables / Admin·Normativa).
-  const [normaVars, setNormaVars] = useState<Variable[]>([]);
+  // Normas crudas del backend. Se agrupan en 4 switches (uno por categoría).
+  const [normas, setNormas] = useState<Awaited<ReturnType<typeof fetchNormas>>>([]);
   useEffect(() => {
     let alive = true;
     fetchNormas()
-      .then((ns) =>
-        alive &&
-        setNormaVars(
-          ns.map((n) => ({
-            id: `norma:${n.id}`,
-            masterId: n.id,
-            dimension: "regulatoria" as const,
-            criterio: "Marco normativo nacional",
-            label: n.nombre,
-            description: n.descripcion,
-            noCalculo: true,
-            iconKey: "lucide:Scale",
-          })),
-        ),
-      )
-      .catch(() => {});
+      .then((ns) => {
+        if (!alive) return;
+        setNormas(ns);
+        ns.forEach((n) => {
+          if (!categoriaDeNorma(String(n.id))) console.warn("Norma sin categoría:", n.id);
+        });
+      })
+      .catch((e) => console.error("fetchNormas", e));
     return () => {
       alive = false;
     };
   }, []);
 
+  // 4 variables informativas, una por categoría con al menos una norma.
+  const normaVars: Variable[] = useMemo(
+    () =>
+      NORMA_CATEGORIAS.flatMap((cat) => {
+        const incluidas = normas.filter(
+          (n) => categoriaDeNorma(String(n.id)) === cat.id,
+        );
+        if (incluidas.length === 0) return [];
+        return [
+          {
+            id: normaCategoriaVarId(cat.id),
+            masterId: normaCategoriaVarId(cat.id),
+            dimension: "regulatoria" as const,
+            criterio: "Marco normativo nacional",
+            label: cat.label,
+            description: `${cat.description} Incluye ${incluidas.length} norma(s): ${incluidas
+              .map((n) => n.nombre)
+              .join("; ")}.`,
+            noCalculo: true,
+            iconKey: "lucide:Scale",
+          },
+        ];
+      }),
+    [normas],
+  );
   // catalogReady: en modo backend, `VARIABLES` se hidrata desde BD; al cambiar,
   // recomputamos el menú para reflejar el catálogo vivo.
   const { catalogReady, isActive } = useVariables();
@@ -381,9 +401,8 @@ function EmptyDimensionCard({
   // que el emplazamiento (mar/tierra) oculta variables. Nada de estado interno.
   const nota =
     nature === "mar" || nature === "tierra"
-      ? `Sin variables aplicables al emplazamiento ${
-          nature === "mar" ? "en el mar" : "en tierra"
-        }.`
+      ? `Sin variables aplicables al emplazamiento ${nature === "mar" ? "en el mar" : "en tierra"
+      }.`
       : "";
   return (
     <div className="rounded-md bg-white shadow-sm">
