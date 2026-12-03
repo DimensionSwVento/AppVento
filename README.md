@@ -136,7 +136,6 @@ El frontend no usa todos los endpoints por igual. La siguiente estimación es fu
 | `GET /api/tiles/counts` | conteos por mapa/filtros | media |
 | `GET /api/tiles/detail/{h3}` | popup de hexagono | baja a media |
 | `POST /api/tiles/variable` | mostrar una variable/capa | media |
-| `POST /api/tiles/variables-bulk` | varias capas juntas | media/alta |
 | `POST /api/tiles/area` | cálculo por área / informe | media |
 | `GET /api/historico` | historial de informes | baja |
 | `POST /api/historico` | guardar informe | baja |
