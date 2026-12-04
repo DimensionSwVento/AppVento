@@ -191,9 +191,8 @@ function PanelExpanded({
     return (
       <li
         key={v.id}
-        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-50 ${
-          isInfoActive ? "bg-gray-50" : ""
-        }`}
+        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-50 ${isInfoActive ? "bg-gray-50" : ""
+          }`}
       >
         <button
           type="button"
@@ -352,8 +351,7 @@ export function InfoPopover({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const variable = getVariableById(variableId);
-  const [activeTab, setActiveTab] = useState<InfoTab>("resumen");
+  const variable = variables.find((v) => v.id === variableId) ?? getVariableById(variableId); const [activeTab, setActiveTab] = useState<InfoTab>("resumen");
 
   // Valor de esta variable en el área seleccionada, desde el backend (0–100).
   const { selectedHexes } = useAprincipal();
@@ -442,11 +440,10 @@ export function InfoPopover({
                     type="button"
                     onClick={() => setActiveTab(t.id)}
                     aria-current={active ? "page" : undefined}
-                    className={`block w-full border-l-[3px] px-4 py-2 text-left text-[12px] transition-colors ${
-                      active
-                        ? "border-[#165170ff] bg-gray-50 font-semibold text-[#165170ff]"
-                        : "border-transparent text-gray-600 hover:bg-gray-50"
-                    }`}
+                    className={`block w-full border-l-[3px] px-4 py-2 text-left text-[12px] transition-colors ${active
+                      ? "border-[#165170ff] bg-gray-50 font-semibold text-[#165170ff]"
+                      : "border-transparent text-gray-600 hover:bg-gray-50"
+                      }`}
                   >
                     {t.label}
                   </button>

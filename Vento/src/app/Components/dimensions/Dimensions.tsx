@@ -118,15 +118,23 @@ export default function Dimensions() {
     for (const n of normas) {
       const cat = categoriaDeNorma(String(n.id));
       if (!cat) continue;
+      // Campos extra que pinta el detalle (pestaña "Fuente de datos"), si la
+      // norma los trae desde la BD.
+      const raw = n as unknown as Record<string, unknown>;
+      const extra: Record<string, unknown> = {};
+      for (const k of ["fuente", "licencia", "url", "periodo", "cobertura"]) {
+        if (typeof raw[k] === "string" && raw[k]) extra[k] = raw[k];
+      }
       const item: Variable = {
         id: `norma:${n.id}`,
-        masterId: String(n.id),
+        masterId: n.id,
         dimension: "regulatoria" as const,
         criterio: "Marco normativo nacional",
         label: n.nombre,
         description: n.descripcion,
         noCalculo: true,
         iconKey: "lucide:Scale",
+        ...extra,
       };
       map.set(cat, [...(map.get(cat) ?? []), item]);
     }
