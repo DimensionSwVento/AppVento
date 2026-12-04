@@ -81,7 +81,15 @@ export default function DimensionCard({
             )}
             <div className="divide-y divide-gray-100">
               {sg.variables.map((v) => (
-                <VariableSwitch key={v.id} variable={v} onOpenDetail={onOpenDetail} />
+                <VariableSwitch
+                  key={v.id}
+                  variable={v}
+                  // Las 4 categorías de regulación no llevan ℹ️: sus normas se
+                  // ven desplegadas debajo (footer) cada una con su propio ℹ️.
+                  onOpenDetail={
+                    v.id.startsWith("normacat:") ? undefined : onOpenDetail
+                  }
+                />
               ))}
             </div>
           </div>

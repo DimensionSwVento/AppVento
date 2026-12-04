@@ -9,6 +9,7 @@ import {
   categoriaDeNorma,
   normaCategoriaVarId,
 } from "../../Utils/variables/normasCategorias";
+import type { NormaCategoriaId } from "../../Utils/variables/normasCategorias";
 import RegulatoryModal from "./RegulatoryModal";
 import { fetchMenuVariables, fetchNormas } from "../../Utils/admin/catalogApi";
 import NextStepButton from "../ui/NextStepButton";
@@ -61,7 +62,7 @@ export default function Dimensions() {
     let alive = true;
     fetchMenuVariables()
       .then((v) => alive && setMenuVars(v))
-      .catch(() => { });
+      .catch(() => {});
     return () => {
       alive = false;
     };
@@ -86,6 +87,7 @@ export default function Dimensions() {
   }, []);
 
   // 4 variables informativas, una por categoría con al menos una norma.
+  // Sin botón ℹ️ (lo quita DimensionCard para ids "normacat:*").
   const normaVars: Variable[] = useMemo(
     () =>
       NORMA_CATEGORIAS.flatMap((cat) => {
@@ -100,9 +102,7 @@ export default function Dimensions() {
             dimension: "regulatoria" as const,
             criterio: "Marco normativo nacional",
             label: cat.label,
-            description: `${cat.description} Incluye ${incluidas.length} norma(s): ${incluidas
-              .map((n) => n.nombre)
-              .join("; ")}.`,
+            description: cat.description,
             noCalculo: true,
             iconKey: "lucide:Scale",
           },
@@ -110,6 +110,34 @@ export default function Dimensions() {
       }),
     [normas],
   );
+
+  // Normas individuales por categoría: solo se MUESTRAN (no switchables) bajo
+  // la categoría activa, cada una con su ℹ️.
+  const normaItemsByCat = useMemo(() => {
+    const map = new Map<NormaCategoriaId, Variable[]>();
+    for (const n of normas) {
+      const cat = categoriaDeNorma(String(n.id));
+      if (!cat) continue;
+      const item: Variable = {
+        id: `norma:${n.id}`,
+        masterId: String(n.id),
+        dimension: "regulatoria" as const,
+        criterio: "Marco normativo nacional",
+        label: n.nombre,
+        description: n.descripcion,
+        noCalculo: true,
+        iconKey: "lucide:Scale",
+      };
+      map.set(cat, [...(map.get(cat) ?? []), item]);
+    }
+    return map;
+  }, [normas]);
+
+  // Categorías plegadas (por defecto desplegadas al activarse).
+  const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
+  const toggleCat = (id: string) =>
+    setCollapsedCats((s) => ({ ...s, [id]: !s[id] }));
+
   // catalogReady: en modo backend, `VARIABLES` se hidrata desde BD; al cambiar,
   // recomputamos el menú para reflejar el catálogo vivo.
   const { catalogReady, isActive } = useVariables();
@@ -298,11 +326,75 @@ export default function Dimensions() {
                   )}
                 </div>
               ) : d.id === "regulatoria" ? (
-                <ModuleButton
-                  onClick={() => setRegOpen(true)}
-                  label="Ver marco normativo"
-                  icon="M3 21h18M6 21V9l6-4 6 4v12M9 21v-6h6v6"
-                />
+                <div className="flex flex-col gap-2">
+                  {/* Por cada categoría ACTIVA: las normas que la componen, con ℹ️,
+                      sin switch y con flecha para plegar/desplegar. */}
+                  {NORMA_CATEGORIAS.filter(
+                    (cat) =>
+                      normaItemsByCat.has(cat.id) &&
+                      isActive(normaCategoriaVarId(cat.id)),
+                  ).map((cat) => {
+                    const items = normaItemsByCat.get(cat.id) ?? [];
+                    const open = !collapsedCats[cat.id];
+                    return (
+                      <div
+                        key={cat.id}
+                        className="rounded-md border border-gray-200 bg-gray-50"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleCat(cat.id)}
+                          aria-expanded={open}
+                          className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[11px] font-semibold text-[#165170ff]"
+                        >
+                          <span>
+                            {cat.label} · {items.length} norma
+                            {items.length === 1 ? "" : "s"}
+                          </span>
+                          <svg
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                            aria-hidden="true"
+                            className={`h-4 w-4 transition-transform ${
+                              open ? "rotate-180" : ""
+                            }`}
+                          >
+                            <path
+                              fillRule="evenodd"
+                              d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                              clipRule="evenodd"
+                            />
+                          </svg>
+                        </button>
+                        {open && (
+                          <ul className="flex flex-col gap-1 px-2.5 pb-2">
+                            {items.map((n) => (
+                              <li
+                                key={n.id}
+                                className="flex items-start justify-between gap-2 text-[11px] leading-snug text-gray-700"
+                              >
+                                <span>{n.label}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setInfoVarId(n.id)}
+                                  aria-label={`Información de ${n.label}`}
+                                  className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-gray-400 text-[9px] font-bold italic text-gray-500 hover:border-[#165170ff] hover:text-[#165170ff]"
+                                >
+                                  i
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <ModuleButton
+                    onClick={() => setRegOpen(true)}
+                    label="Ver marco normativo"
+                    icon="M3 21h18M6 21V9l6-4 6 4v12M9 21v-6h6v6"
+                  />
+                </div>
               ) : undefined;
             return (
               <DimensionCard
@@ -321,11 +413,15 @@ export default function Dimensions() {
       {econOpen && <EconomicModal onClose={() => setEconOpen(false)} />}
       {regOpen && <RegulatoryModal onClose={() => setRegOpen(false)} />}
 
-      {/* Detalle de variable (ex-modal "Variables seleccionadas"): navegable. */}
+      {/* Detalle de variable (ex-modal "Variables seleccionadas"): navegable.
+          Incluye también las normas individuales de las categorías. */}
       {infoVarId && (
         <InfoPopover
           variableId={infoVarId}
-          variables={[...filteredByDimension.values()].flat()}
+          variables={[
+            ...[...filteredByDimension.values()].flat(),
+            ...[...normaItemsByCat.values()].flat(),
+          ]}
           onNavigate={setInfoVarId}
           onClose={() => setInfoVarId(null)}
         />
@@ -401,8 +497,9 @@ function EmptyDimensionCard({
   // que el emplazamiento (mar/tierra) oculta variables. Nada de estado interno.
   const nota =
     nature === "mar" || nature === "tierra"
-      ? `Sin variables aplicables al emplazamiento ${nature === "mar" ? "en el mar" : "en tierra"
-      }.`
+      ? `Sin variables aplicables al emplazamiento ${
+          nature === "mar" ? "en el mar" : "en tierra"
+        }.`
       : "";
   return (
     <div className="rounded-md bg-white shadow-sm">
