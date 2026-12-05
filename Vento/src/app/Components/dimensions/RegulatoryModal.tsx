@@ -9,6 +9,10 @@
  */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  categoriaDeNorma,
+  normaCategoriaVarId,
+} from "../../Utils/variables/normasCategorias";
 import { useRegulatory } from "../../Utils/contexts/RegulatoryContext";
 import { useVariables } from "../../Utils/contexts/VariablesContext";
 import {
@@ -51,8 +55,10 @@ export default function RegulatoryModal({ onClose }: { onClose: () => void }) {
 
   // Solo las normas ACTIVAS (prendidas por switch en la dimensión regulatoria,
   // vía VariablesContext) entran al semáforo, al listado y al informe.
-  const normas = allNormas.filter((n) => isActive(`norma:${n.id}`));
-  const hidden = allNormas.length - normas.length;
+  const normas = allNormas.filter((n) => {
+    const cat = categoriaDeNorma(String(n.id));
+    return cat !== null && isActive(normaCategoriaVarId(cat));
+  }); const hidden = allNormas.length - normas.length;
   const sem = normasSemaforo(normas);
 
   if (typeof document === "undefined") return null;
