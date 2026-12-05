@@ -9,6 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import {
+  categoriaDeNorma,
+  normaCategoriaVarId,
+} from "../../Utils/variables/normasCategorias";
 import { Maximize2 } from "lucide-react";
 import { useAprincipal } from "../../Utils/contexts/AccionPrincipalContext";
 import { calcAreaKm2 } from "../../Utils/report/areaCalc";
@@ -351,13 +355,13 @@ export default function Report() {
     let alive = true;
     fetchReportCalcText()
       .then((t) => alive && setCalcText(t))
-      .catch(() => {});
+      .catch(() => { });
     fetchReportContent()
       .then((c) => alive && setReportContent(c))
-      .catch(() => {});
+      .catch(() => { });
     fetchCalibration()
       .then((c) => alive && setClassCuts(c.class_cuts))
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
     };
@@ -397,7 +401,7 @@ export default function Report() {
     let alive = true;
     fetchMasterStatus()
       .then((s) => alive && setMasterVersion(s.current?.version ?? null))
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
     };
@@ -409,7 +413,7 @@ export default function Report() {
     let alive = true;
     fetchEscenarios()
       .then((e) => alive && setEscenarios(e))
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
     };
@@ -423,7 +427,7 @@ export default function Report() {
     let alive = true;
     fetchNormas()
       .then((n) => alive && n.length > 0 && setNormas(n))
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
     };
@@ -439,7 +443,7 @@ export default function Report() {
     let alive = true;
     fetchVariableRanges()
       .then((r) => alive && setVarRanges(r))
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
     };
@@ -601,9 +605,9 @@ export default function Report() {
             : apiVal.toFixed(2)
           : USE_PLACEHOLDER_FALLBACK && selectedHexes.size > 0
             ? formatVariableValue(
-                parseFloat(dimensionScore(id, selectedHexes)) / 100,
-                meta.unit,
-              )
+              parseFloat(dimensionScore(id, selectedHexes)) / 100,
+              meta.unit,
+            )
             : "";
       rows.push({
         id: meta.id,
@@ -1210,105 +1214,108 @@ export default function Report() {
   // Solo las normas ACTIVAS (prendidas en la card de Dimensiones) entran al
   // informe, igual que en el modal de marco normativo.
   if (config.showRegulatoria && regulatory.addToReport) {
-    const activeNormas = normas.filter((no) => activeVariables.has(`norma:${no.id}`));
-    const sem = normasSemaforo(activeNormas);
+    const activeNormas = normas.filter((no) => {
+      if (activeVariables.has(`norma:${no.id}`)) return true; // legado
+      const cat = categoriaDeNorma(String(no.id));
+      return cat !== null && activeVariables.has(normaCategoriaVarId(cat));
+    }); const sem = normasSemaforo(activeNormas);
     // Si NO hay ninguna norma activa, no se agrega la hoja (antes salía el semáforo
     // con 0s). Mismo patrón de guarda de vacío que las informativas (#6).
     if (activeNormas.length > 0) {
-    // #3: semáforo + lista de normas + autoridades NO siempre caben en una hoja →
-    // se CHUNKEA la lista (semáforo en la 1ª; autoridades en la última) para que el
-    // PDF no corte a mitad.
-    const regPages = chunkFirstThen(activeNormas, 4, 8);
-    addSection("Dimensión regulatoria (Inf.)", (n) =>
-      (regPages.length ? regPages : [[]]).map((pageNormas, pi, arr) => (
-        <div key={`reg-${pi}`} className="text-[12px]">
-          <div className="flex items-center gap-2">
-            <h3 className="text-base font-bold text-[#165170ff]">
-              {n}. Dimensión regulatoria{pi > 0 ? " (cont.)" : ""}
-            </h3>
-            <span className="rounded bg-gray-200 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-gray-600">
-              Informativa · no puntúa
-            </span>
-          </div>
-          {pi === 0 && (
-            <>
-              <p className="mt-1 text-[13px] text-gray-600">
-                Marco normativo nacional aplicable al proyecto eólico.
-              </p>
-              <p className="mt-1 text-[11px] italic text-gray-500">
-                El estado de cada norma no es una evaluación jurídica del proyecto; la
-                verificación normativa vinculante la realiza la autoridad competente.
-              </p>
-              <div className="mt-3 grid grid-cols-4 gap-2">
-                {(["aplica", "tramite", "verificacion", "no-aplica"] as const).map(
-                  (k) => {
-                    const m = NORMA_ESTADO_META[k];
-                    return (
-                      <div
-                        key={k}
-                        className="rounded-lg border border-gray-100 p-2 text-center"
-                        style={{ backgroundColor: m.bg }}
-                      >
-                        <p className="text-lg font-bold" style={{ color: m.color }}>
-                          {sem[k]}
-                        </p>
-                        <p
-                          className="text-[11px] font-semibold"
-                          style={{ color: m.color }}
+      // #3: semáforo + lista de normas + autoridades NO siempre caben en una hoja →
+      // se CHUNKEA la lista (semáforo en la 1ª; autoridades en la última) para que el
+      // PDF no corte a mitad.
+      const regPages = chunkFirstThen(activeNormas, 4, 8);
+      addSection("Dimensión regulatoria (Inf.)", (n) =>
+        (regPages.length ? regPages : [[]]).map((pageNormas, pi, arr) => (
+          <div key={`reg-${pi}`} className="text-[12px]">
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-bold text-[#165170ff]">
+                {n}. Dimensión regulatoria{pi > 0 ? " (cont.)" : ""}
+              </h3>
+              <span className="rounded bg-gray-200 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-gray-600">
+                Informativa · no puntúa
+              </span>
+            </div>
+            {pi === 0 && (
+              <>
+                <p className="mt-1 text-[13px] text-gray-600">
+                  Marco normativo nacional aplicable al proyecto eólico.
+                </p>
+                <p className="mt-1 text-[11px] italic text-gray-500">
+                  El estado de cada norma no es una evaluación jurídica del proyecto; la
+                  verificación normativa vinculante la realiza la autoridad competente.
+                </p>
+                <div className="mt-3 grid grid-cols-4 gap-2">
+                  {(["aplica", "tramite", "verificacion", "no-aplica"] as const).map(
+                    (k) => {
+                      const m = NORMA_ESTADO_META[k];
+                      return (
+                        <div
+                          key={k}
+                          className="rounded-lg border border-gray-100 p-2 text-center"
+                          style={{ backgroundColor: m.bg }}
                         >
-                          {m.label}
-                        </p>
-                      </div>
-                    );
-                  },
-                )}
-              </div>
-            </>
-          )}
-          <h4 className="mt-4 text-[11px] font-bold uppercase tracking-wide text-gray-500">
-            Normas aplicables al proyecto{arr.length > 1 ? ` (${pi + 1}/${arr.length})` : ""}
-          </h4>
-          <ul className="mt-1 flex flex-col gap-1">
-            {pageNormas.map((no) => {
-              const m = NORMA_ESTADO_META[no.estado];
-              return (
-                <li
-                  key={no.id}
-                  className="flex items-start justify-between gap-2 border-b border-gray-100 pb-1"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-gray-700">{dbField(no.nombre)}</p>
-                    <p className="text-[11px] leading-snug text-gray-500">
-                      {dbField(no.descripcion)}
-                    </p>
-                  </div>
-                  <span
-                    className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold"
-                    style={{ backgroundColor: m.bg, color: m.color }}
+                          <p className="text-lg font-bold" style={{ color: m.color }}>
+                            {sem[k]}
+                          </p>
+                          <p
+                            className="text-[11px] font-semibold"
+                            style={{ color: m.color }}
+                          >
+                            {m.label}
+                          </p>
+                        </div>
+                      );
+                    },
+                  )}
+                </div>
+              </>
+            )}
+            <h4 className="mt-4 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+              Normas aplicables al proyecto{arr.length > 1 ? ` (${pi + 1}/${arr.length})` : ""}
+            </h4>
+            <ul className="mt-1 flex flex-col gap-1">
+              {pageNormas.map((no) => {
+                const m = NORMA_ESTADO_META[no.estado];
+                return (
+                  <li
+                    key={no.id}
+                    className="flex items-start justify-between gap-2 border-b border-gray-100 pb-1"
                   >
-                    {m.label}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {pi === arr.length - 1 && (
-            <>
-              <h4 className="mt-3 text-[11px] font-bold uppercase tracking-wide text-gray-500">
-                Autoridades competentes
-              </h4>
-              <ul className="mt-1 grid grid-cols-2 gap-1">
-                {REGULATORY_AUTHORITIES.map((a) => (
-                  <li key={a.sigla} className="text-[11px] text-gray-600">
-                    <b>{dbField(a.sigla)}</b> — {dbField(a.nombre)}
+                    <div className="min-w-0">
+                      <p className="font-semibold text-gray-700">{dbField(no.nombre)}</p>
+                      <p className="text-[11px] leading-snug text-gray-500">
+                        {dbField(no.descripcion)}
+                      </p>
+                    </div>
+                    <span
+                      className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold"
+                      style={{ backgroundColor: m.bg, color: m.color }}
+                    >
+                      {m.label}
+                    </span>
                   </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )),
-    );
+                );
+              })}
+            </ul>
+            {pi === arr.length - 1 && (
+              <>
+                <h4 className="mt-3 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                  Autoridades competentes
+                </h4>
+                <ul className="mt-1 grid grid-cols-2 gap-1">
+                  {REGULATORY_AUTHORITIES.map((a) => (
+                    <li key={a.sigla} className="text-[11px] text-gray-600">
+                      <b>{dbField(a.sigla)}</b> — {dbField(a.nombre)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )),
+      );
     }
   }
 
@@ -1620,73 +1627,73 @@ export default function Report() {
       {/* Fila superior: TOC (izq) + cabecera y mapa (der). SIN h-full → el TOC no
           se estira a todo el alto; solo abarca lo que mida esta fila. */}
       <div className="flex gap-6">
-      <aside className="w-[36%] shrink-0 border-r border-gray-200 pr-4">
-        <h4 className="mb-3 text-[12px] font-bold uppercase tracking-widest text-gray-500">
-          Índice del informe
-        </h4>
-        <ol className="flex flex-col gap-2">
-          {indexEntries.map((e) => (
-            <li
-              key={e.n}
-              className="flex items-baseline justify-between gap-2 border-b border-gray-100 pb-1.5"
-            >
-              <span className="text-gray-700">
-                {e.n}. {e.title}
-              </span>
-              <span className="tabular-nums text-gray-400">{e.page}</span>
-            </li>
-          ))}
-        </ol>
-      </aside>
+        <aside className="w-[36%] shrink-0 border-r border-gray-200 pr-4">
+          <h4 className="mb-3 text-[12px] font-bold uppercase tracking-widest text-gray-500">
+            Índice del informe
+          </h4>
+          <ol className="flex flex-col gap-2">
+            {indexEntries.map((e) => (
+              <li
+                key={e.n}
+                className="flex items-baseline justify-between gap-2 border-b border-gray-100 pb-1.5"
+              >
+                <span className="text-gray-700">
+                  {e.n}. {e.title}
+                </span>
+                <span className="tabular-nums text-gray-400">{e.page}</span>
+              </li>
+            ))}
+          </ol>
+        </aside>
 
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gray-400">
-          Informe de idoneidad
-        </p>
-        <h3 className="text-lg font-bold text-[#165170ff]">Proyecto eólico</h3>
-        <p className="text-[13px] text-gray-600">
-          {region ?? "Área seleccionada"} · {fmtKm2.format(area)} km²
-        </p>
-        {centroid && (
-          <p className="tabular-nums text-[12px] text-gray-400">
-            {formatCoordenadas(centroid)}
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gray-400">
+            Informe de idoneidad
           </p>
-        )}
-        <p className="text-[12px] text-gray-400">{timestamp}</p>
+          <h3 className="text-lg font-bold text-[#165170ff]">Proyecto eólico</h3>
+          <p className="text-[13px] text-gray-600">
+            {region ?? "Área seleccionada"} · {fmtKm2.format(area)} km²
+          </p>
+          {centroid && (
+            <p className="tabular-nums text-[12px] text-gray-400">
+              {formatCoordenadas(centroid)}
+            </p>
+          )}
+          <p className="text-[12px] text-gray-400">{timestamp}</p>
 
-        <h4 className="mt-4 text-[12px] font-bold uppercase tracking-wide text-gray-500">
-          Resumen ejecutivo
-        </h4>
-        {config.showMap && (
-          <>
-            <div className="mt-2 overflow-hidden rounded-lg border border-gray-200">
-              {mapSnapshot ? (
-                // eslint-disable-next-line @next/next/no-img-element -- blob URL en cache
-                <img
-                  src={mapSnapshot}
-                  alt="Mapa de calor del área seleccionada"
-                  className="max-h-72 w-full object-contain bg-white"
-                />
-              ) : (
-                <AreaMiniMap selectedHexes={selectedHexes} className="w-full" />
-              )}
-            </div>
-            <ViridisLegend
-              generalPct={scores.general}
-              lowPct={idoneidadRange?.min}
-              highPct={idoneidadRange?.max}
-            />
-            <AuditDataLabel uses={["mapa de calor: score_general por hex (master/global.parquet)"]} />
-          </>
-        )}
+          <h4 className="mt-4 text-[12px] font-bold uppercase tracking-wide text-gray-500">
+            Resumen ejecutivo
+          </h4>
+          {config.showMap && (
+            <>
+              <div className="mt-2 overflow-hidden rounded-lg border border-gray-200">
+                {mapSnapshot ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- blob URL en cache
+                  <img
+                    src={mapSnapshot}
+                    alt="Mapa de calor del área seleccionada"
+                    className="max-h-72 w-full object-contain bg-white"
+                  />
+                ) : (
+                  <AreaMiniMap selectedHexes={selectedHexes} className="w-full" />
+                )}
+              </div>
+              <ViridisLegend
+                generalPct={scores.general}
+                lowPct={idoneidadRange?.min}
+                highPct={idoneidadRange?.max}
+              />
+              <AuditDataLabel uses={["mapa de calor: score_general por hex (master/global.parquet)"]} />
+            </>
+          )}
 
-        <AuditDataLabel
-          uses={[
-            "gauge = índice general (global.parquet)",
-            "gráfico = score por dimensión (criterios/*)",
-          ]}
-        />
-      </div>
+          <AuditDataLabel
+            uses={[
+              "gauge = índice general (global.parquet)",
+              "gráfico = score por dimensión (criterios/*)",
+            ]}
+          />
+        </div>
       </div>
 
       {/* A ANCHO COMPLETO de la hoja (fuera de las 2 columnas): el cliente pidió
@@ -2167,11 +2174,10 @@ export default function Report() {
             type="button"
             onClick={handleGuardarHistorial}
             disabled={isSaving || saved}
-            className={`rounded-full border px-4 py-1.5 text-xs font-semibold disabled:opacity-70 ${
-              saved
+            className={`rounded-full border px-4 py-1.5 text-xs font-semibold disabled:opacity-70 ${saved
                 ? "cursor-default border-emerald-500 text-emerald-600"
                 : "border-gray-300 text-gray-600 hover:bg-gray-50"
-            }`}
+              }`}
           >
             {saved ? "✓ Guardado" : isSaving ? "Guardando…" : "Guardar en histórico"}
           </button>
