@@ -7,11 +7,11 @@ import { useIsAdmin } from "../../Utils/useIsAdmin";
 import { useAprincipal } from "../../Utils/contexts/AccionPrincipalContext";
 import { PHASE_ORDER } from "../../Utils/usePhaseNav";
 import { usePathname, useRouter } from "next/navigation";
-
+import Manual from "../manual/VideoManualModal";
 // TEMPLATE — correo de soporte. Reemplazar por el real cuando el cliente lo defina.
 const SUPPORT_EMAIL = "soporte@vento.com";
 
-const subscribeToHydration = () => () => {};
+const subscribeToHydration = () => () => { };
 const getHydratedSnapshot = () => true;
 const getServerHydrationSnapshot = () => false;
 
@@ -28,6 +28,7 @@ export default function SideBar({
   const isAdmin = useIsAdmin();
   const isAdminPage = pathname?.startsWith("/admin");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   // #25: modal de soporte con el correo GUARDADO EN BD (app_config/support_email,
   // editable por admin vía PATCH). Fallback a la constante si no está fijado.
   const [supportOpen, setSupportOpen] = useState(false);
@@ -41,7 +42,7 @@ export default function SideBar({
         const email = v && typeof v.email === "string" ? v.email.trim() : "";
         if (alive && email) setSupportEmail(email);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
     };
@@ -112,7 +113,7 @@ export default function SideBar({
     !isAdminPage && accion !== "seleccion-area" && accion !== null;
   // en mobile con subpagina visible, sidebar queda colapsado (solo iconos)
   // clases compartidas para ocultar texto en mobile-colapsado
-  const labelCls = hasSubpage  ? "hidden md:inline-block" : "";
+  const labelCls = hasSubpage ? "hidden md:inline-block" : "";
   // iconos: en mobile colapsado se separan más (mx + mt); en desktop mantienen ml-[0.5rem]
   const iconCls = hasSubpage
     ? "h-4 w-4 shrink-0 mx-auto my-[0.55rem] opacity-90 md:mx-0 md:my-0"
@@ -193,13 +194,12 @@ export default function SideBar({
           - Mobile + sin subpagina: overlay controlado por hamburguesa
       */}
       <div
-        className={`relative z-30 flex overflow-hidden bg-[#165170ff] bg-[linear-gradient(180deg,#165170ff_0%,#0b2a3c_135%)] shadow-2xl shadow-black/25 ring-1 ring-white/10 ${
-          hasSubpage
-            ? "flex md:relative"
-            : mobileOpen
-              ? "fixed inset-y-0 left-0 md:relative"
-              : "hidden md:flex"
-        }`}
+        className={`relative z-30 flex overflow-hidden bg-[#165170ff] bg-[linear-gradient(180deg,#165170ff_0%,#0b2a3c_135%)] shadow-2xl shadow-black/25 ring-1 ring-white/10 ${hasSubpage
+          ? "flex md:relative"
+          : mobileOpen
+            ? "fixed inset-y-0 left-0 md:relative"
+            : "hidden md:flex"
+          }`}
       >
         <div
           aria-hidden="true"
@@ -367,7 +367,9 @@ export default function SideBar({
               <></>
             )}
 
-            <div className={secondaryItemBase}>
+            <div
+              onClick={() => setManualOpen((v) => !v)}
+              className={secondaryItemBase}>
               <Image src="/manual.png" alt="" width={15} height={15} className={iconCls} />
               <p className={`${itemLabelCls} ${labelCls}`}>
                 Manual de uso
@@ -394,7 +396,11 @@ export default function SideBar({
                 Soporte
               </p>
             </button>
-
+            { 
+              manualOpen && (
+                <Manual analistaSrc="/analistM.mp4" adminSrc="/adminM.mp4" onClose={() => setManualOpen((v) => !v)}  />
+              )
+            }
             {supportOpen && (
               <div
                 className="fixed inset-0 z-[300] flex items-center justify-center p-4"
