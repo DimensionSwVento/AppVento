@@ -183,7 +183,7 @@ function GuidePlayer({ id, src }: { id: GuideId; src: string }) {
                     </button>
 
                     <p
-                        className="min-h-[4.5rem] border-[#165170ff] font-semibold border-[0.2rem] flex-1 rounded-lg px-3 py-2 text-sm leading-snug text-black"
+                        className="min-h-[4.5rem] border-[#165170ff] font-semibold border-[0.2rem] flex-1 rounded-lg px-3 py-2 text-sm leading-snug text-[#165170ff]"
                         style={{ backgroundColor: BLUE_SOFT }}
                         aria-live="off"
                     >
