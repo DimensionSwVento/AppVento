@@ -172,22 +172,23 @@ function GuidePlayer({ id, src }: { id: GuideId; src: string }) {
                     onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
                     className="aspect-video w-full rounded-lg bg-black"
                 />
-                <div className="flex items-start gap-3">
+                <div className=" items-start gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setShowCaptions((s) => !s)}
+                        aria-pressed={showCaptions}
+                        className="shrink-0 mb-[0.3rem] rounded-full border border-[#165170ff]  px-3 py-1 text-xs font-semibold text-gray-500 hover:bg-gray-50"
+                    >
+                        Subtítulos {showCaptions ? "on" : "off"}
+                    </button>
+
                     <p
-                        className="min-h-[4.5rem] flex-1 rounded-lg px-4 py-3 text-sm leading-snug text-gray-700"
+                        className="min-h-[4.5rem] border-[#165170ff] border-[0.2rem] flex-1 rounded-lg px-3 py-2 text-[1rem] leading-snug text-black"
                         style={{ backgroundColor: BLUE_SOFT }}
                         aria-live="off"
                     >
                         {showCaptions ? caption : ""}
                     </p>
-                    <button
-                        type="button"
-                        onClick={() => setShowCaptions((s) => !s)}
-                        aria-pressed={showCaptions}
-                        className="shrink-0 rounded-full border border-gray-200 px-3 py-1 text-xs font-semibold text-gray-500 hover:bg-gray-50"
-                    >
-                        Subtítulos {showCaptions ? "on" : "off"}
-                    </button>
                 </div>
             </div>
 
