@@ -170,7 +170,7 @@ function GuidePlayer({ id, src }: { id: GuideId; src: string }) {
                     src={src}
                     controls
                     onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-                    className="aspect-video w-full rounded-lg bg-black"
+                    className="aspect-video w-full h-[23rem] rounded-lg bg-black"
                 />
                 <div className="flex items-start gap-2">
                     <button
