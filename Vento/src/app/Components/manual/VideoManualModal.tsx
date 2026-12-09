@@ -43,7 +43,6 @@ export default function VideoManualModal({
     onClose: () => void;
 }) {
     const [view, setView] = useState<View | null>(null);
-    const [startAt, setStartAt] = useState(0);
     const guide = view && view !== "analista-doc" ? view : null;
     const isAdmin = useIsAdmin();
 
@@ -56,8 +55,8 @@ export default function VideoManualModal({
     if (typeof document === "undefined") return null;
 
     const analistaOptions: { id: View; title: string; desc: string }[] = [
-        { id: "analista", title: "Analista · video", desc: "Selección del área, dimensiones, mapa e informe." },
-        { id: "analista-doc", title: "Analista · documento", desc: "Guías paso a paso y preguntas frecuentes." },
+        { id: "analista", title: "Analista · video", desc: "Recorrido completo narrado (23 min)." },
+        { id: "analista-doc", title: "Analista · documento", desc: "Guías cortas paso a paso con capturas, y preguntas frecuentes." },
     ];
     const options: { id: View; title: string; desc: string }[] = isAdmin
         ? [
@@ -66,10 +65,6 @@ export default function VideoManualModal({
           ]
         : analistaOptions;
 
-    const open = (id: View, at = 0) => {
-        setStartAt(at);
-        setView(id);
-    };
 
     return createPortal(
         <div
@@ -117,7 +112,7 @@ export default function VideoManualModal({
                             <button
                                 key={o.id}
                                 type="button"
-                                onClick={() => open(o.id)}
+                                onClick={() => setView(o.id)}
                                 className="rounded-xl border border-gray-200 p-6 text-left transition-colors hover:bg-[#eaf2f9]"
                             >
                                 <p className="text-lg font-bold" style={{ color: BLUE }}>
@@ -128,13 +123,12 @@ export default function VideoManualModal({
                         ))}
                     </div>
                 ) : view === "analista-doc" ? (
-                    <DocIndex onVideo={(at) => open("analista", at)} />
+                    <DocIndex />
                 ) : (
                     <GuidePlayer
-                        key={`${view}-${startAt}`}
+                        key={view}
                         id={view}
                         src={view === "admin" ? adminSrc : analistaSrc}
-                        startAt={startAt}
                     />
                 )}
             </div>
@@ -143,7 +137,7 @@ export default function VideoManualModal({
     );
 }
 
-function GuidePlayer({ id, src, startAt = 0 }: { id: GuideId; src: string; startAt?: number }) {
+function GuidePlayer({ id, src }: { id: GuideId; src: string }) {
     const { cues, points } = GUIDES[id];
     const videoRef = useRef<HTMLVideoElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
@@ -190,9 +184,6 @@ function GuidePlayer({ id, src, startAt = 0 }: { id: GuideId; src: string; start
                     src={src}
                     controls
                     onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-                    onLoadedMetadata={(e) => {
-                        if (startAt > 0) e.currentTarget.currentTime = startAt;
-                    }}
                     className="aspect-video w-full h-[23rem] rounded-lg bg-black"
                 />
                 <div className="flex items-start gap-2">
@@ -257,7 +248,7 @@ function GuidePlayer({ id, src, startAt = 0 }: { id: GuideId; src: string; start
 }
 
 /** Índice del manual del analista en documento: guías de Scribe + preguntas frecuentes. */
-function DocIndex({ onVideo }: { onVideo: (at: number) => void }) {
+function DocIndex() {
     return (
         <div className="grid min-h-0 w-[min(56rem,92vw)] flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 md:grid-cols-[1fr_300px]">
             <section>
@@ -294,16 +285,6 @@ function DocIndex({ onVideo }: { onVideo: (at: number) => void }) {
                                 )}
                                 <p className="mt-0.5 text-xs text-gray-500">{g.desc}</p>
                             </div>
-                            {g.videoAt !== undefined && (
-                                <button
-                                    type="button"
-                                    onClick={() => onVideo(g.videoAt!)}
-                                    className="shrink-0 rounded-full border border-gray-200 px-2.5 py-1 text-[11px] font-semibold text-gray-500 hover:bg-gray-50"
-                                    title="Ver esta parte en el video"
-                                >
-                                    ▶ {fmt(g.videoAt)}
-                                </button>
-                            )}
                         </li>
                     ))}
                 </ol>

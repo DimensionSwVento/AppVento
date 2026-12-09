@@ -4,14 +4,12 @@
  *
  * Para publicar una guía basta con pegar su enlace de Scribe en `url`.
  * Mientras `url` esté vacío, la guía aparece como "Próximamente".
- * `videoAt` (segundos) enlaza al minuto equivalente del video del analista.
  */
 
 export type DocGuide = {
     title: string;
     desc: string;
     url: string;
-    videoAt?: number;
 };
 
 export type Faq = { q: string; a: string };
@@ -26,43 +24,36 @@ export const ANALISTA_DOC_GUIDES: DocGuide[] = [
         title: "Conocer la plataforma",
         desc: "El menú lateral, las fases del análisis y las herramientas del mapa.",
         url: "",
-        videoAt: 202,
     },
     {
         title: "Seleccionar el área de estudio",
         desc: "Buscar un municipio, autoselección, selección por hexágonos y por coordenadas.",
         url: "",
-        videoAt: 0,
     },
     {
         title: "Definir las características del proyecto",
         desc: "Tierra o mar, capacidad nominal y tipo de turbina.",
         url: "",
-        videoAt: 192,
     },
     {
         title: "Configurar variables y dimensiones",
         desc: "Variables informativas, variables del modelo y pesos por dimensión.",
         url: "",
-        videoAt: 327,
     },
     {
         title: "Ver las variables en el mapa",
         desc: "Capas por variable, leyenda y lectura de los hexágonos.",
         url: "",
-        videoAt: 665,
     },
     {
         title: "Generar, leer y descargar el informe",
         desc: "Puntaje de idoneidad, configuración del informe y descarga en PDF.",
         url: "",
-        videoAt: 830,
     },
     {
         title: "Guardar un análisis y volver a abrirlo",
         desc: "Guardar en histórico, buscar, abrir y eliminar informes.",
         url: "",
-        videoAt: 976,
     },
 ];
 
