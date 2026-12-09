@@ -3,10 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GUIDES, type GuideId } from "./videoManualData";
+import { ANALISTA_DOC_GUIDES, ANALISTA_FAQ } from "./manualDocData";
 import { useIsAdmin } from "../../Utils/useIsAdmin";
 
 const BLUE = "#7fa8c9"; // azul pálido de títulos
 const BLUE_SOFT = "#eaf2f9"; // fondo del punto activo
+
+/** Vistas del modal: los videos de GUIDES más el manual del analista en documento. */
+type View = GuideId | "analista-doc";
 
 const fmt = (s: number) =>
     `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
@@ -38,7 +42,8 @@ export default function VideoManualModal({
     adminSrc: string;
     onClose: () => void;
 }) {
-    const [guide, setGuide] = useState<GuideId | null>(null);
+    const [view, setView] = useState<View | null>(null);
+    const guide = view && view !== "analista-doc" ? view : null;
     const isAdmin = useIsAdmin();
 
     useEffect(() => {
@@ -49,11 +54,17 @@ export default function VideoManualModal({
 
     if (typeof document === "undefined") return null;
 
-    const options: { id: GuideId; title: string; desc: string }[] = isAdmin ? [
-        { id: "admin", title: "Administración", desc: "Usuarios, variables, calibración, metadatos y masters." },
-        { id: "analista", title: "Analista", desc: "Selección del área, dimensiones, mapa e informe." },
-    ] : [{ id: "analista", title: "Analista", desc: "Selección del área, dimensiones, mapa e informe." },
+    const analistaOptions: { id: View; title: string; desc: string }[] = [
+        { id: "analista", title: "Analista · video", desc: "Recorrido completo narrado (23 min)." },
+        { id: "analista-doc", title: "Analista · documento", desc: "Guías cortas paso a paso con capturas, y preguntas frecuentes." },
     ];
+    const options: { id: View; title: string; desc: string }[] = isAdmin
+        ? [
+              { id: "admin", title: "Administración · video", desc: "Usuarios, variables, calibración, metadatos y masters." },
+              ...analistaOptions,
+          ]
+        : analistaOptions;
+
 
     return createPortal(
         <div
@@ -69,17 +80,18 @@ export default function VideoManualModal({
             >
                 <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-6 py-4">
                     <div className="flex items-center gap-3">
-                        {guide && (
+                        {view && (
                             <button
                                 type="button"
-                                onClick={() => setGuide(null)}
+                                onClick={() => setView(null)}
                                 className="rounded-full border border-gray-200 px-3 py-1 text-xs font-semibold text-gray-500 hover:bg-gray-50"
                             >
                                 ← Volver
                             </button>
                         )}
                         <h3 className="text-base font-bold" style={{ color: BLUE }}>
-                            Manual de uso{guide ? ` · ${GUIDES[guide].title}` : ""}
+                            Manual de uso
+                            {guide ? ` · ${GUIDES[guide].title}` : view === "analista-doc" ? " · Analista · documento" : ""}
                         </h3>
                     </div>
                     <button
@@ -94,13 +106,13 @@ export default function VideoManualModal({
                     </button>
                 </header>
 
-                {!guide ? (
+                {!view ? (
                     <div className="grid w-[25rem] gap-4 p-6 ">
                         {options.map((o) => (
                             <button
                                 key={o.id}
                                 type="button"
-                                onClick={() => setGuide(o.id)}
+                                onClick={() => setView(o.id)}
                                 className="rounded-xl border border-gray-200 p-6 text-left transition-colors hover:bg-[#eaf2f9]"
                             >
                                 <p className="text-lg font-bold" style={{ color: BLUE }}>
@@ -110,11 +122,13 @@ export default function VideoManualModal({
                             </button>
                         ))}
                     </div>
+                ) : view === "analista-doc" ? (
+                    <DocIndex />
                 ) : (
                     <GuidePlayer
-                        key={guide}
-                        id={guide}
-                        src={guide === "admin" ? adminSrc : analistaSrc}
+                        key={view}
+                        id={view}
+                        src={view === "admin" ? adminSrc : analistaSrc}
                     />
                 )}
             </div>
@@ -228,6 +242,68 @@ function GuidePlayer({ id, src }: { id: GuideId; src: string }) {
                         <li className="px-3 py-2 text-sm text-gray-400">Sin resultados.</li>
                     )}
                 </ul>
+            </aside>
+        </div>
+    );
+}
+
+/** Índice del manual del analista en documento: guías de Scribe + preguntas frecuentes. */
+function DocIndex() {
+    return (
+        <div className="grid min-h-0 w-[min(56rem,92vw)] flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 md:grid-cols-[1fr_300px]">
+            <section>
+                <h4 className="mb-1 text-sm font-bold" style={{ color: BLUE }}>
+                    Guías paso a paso
+                </h4>
+                <p className="mb-3 text-xs text-gray-500">Cada guía se abre en una pestaña nueva, con capturas de cada paso.</p>
+                <ol className="flex flex-col gap-2">
+                    {ANALISTA_DOC_GUIDES.map((g, i) => (
+                        <li key={g.title} className="flex items-start gap-3 rounded-xl border border-gray-200 p-3">
+                            <span
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                                style={{ backgroundColor: BLUE_SOFT, color: BLUE }}
+                            >
+                                {i + 1}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                {g.url ? (
+                                    <a
+                                        href={g.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-sm font-semibold text-[#165170ff] hover:underline"
+                                    >
+                                        {g.title} ↗
+                                    </a>
+                                ) : (
+                                    <p className="text-sm font-semibold text-gray-700">
+                                        {g.title}{" "}
+                                        <span className="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">
+                                            Próximamente
+                                        </span>
+                                    </p>
+                                )}
+                                <p className="mt-0.5 text-xs text-gray-500">{g.desc}</p>
+                            </div>
+                        </li>
+                    ))}
+                </ol>
+            </section>
+
+            <aside className="min-h-0 md:max-h-[calc(94vh-7rem)] md:overflow-y-auto">
+                <h4 className="mb-3 text-sm font-bold" style={{ color: BLUE }}>
+                    Preguntas frecuentes
+                </h4>
+                <div className="flex flex-col gap-1">
+                    {ANALISTA_FAQ.map((f) => (
+                        <details key={f.q} className="group rounded-md px-3 py-2 open:bg-[#eaf2f9]">
+                            <summary className="cursor-pointer text-[13px] font-semibold text-gray-700 group-open:text-[#165170ff]">
+                                {f.q}
+                            </summary>
+                            <p className="mt-1 text-[13px] leading-snug text-gray-600">{f.a}</p>
+                        </details>
+                    ))}
+                </div>
             </aside>
         </div>
     );
