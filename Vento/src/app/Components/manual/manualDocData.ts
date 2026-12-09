@@ -48,12 +48,12 @@ export const ANALISTA_DOC_GUIDES: DocGuide[] = [
     {
         title: "Generar, leer y descargar el informe",
         desc: "Puntaje de idoneidad, configuración del informe y descarga en PDF.",
-        url: "",
+        url: "https://scribehow.com/o/7PDpgVkOTJGdP2TuVTf7Mg/viewer/How_to_Generate_and_Download_a_Project_Suitability_Report__glXS_EWwTFqID4tc1MZNhg",
     },
     {
         title: "Guardar un análisis y volver a abrirlo",
         desc: "Guardar en histórico, buscar, abrir y eliminar informes.",
-        url: "",
+        url: "https://scribehow.com/o/7PDpgVkOTJGdP2TuVTf7Mg/viewer/How_to_Save_and_Download_Historical_Reports_on_Proyecto_Vento__AaUpqQsBRx2XHqAZlSNAeQ",
     },
 ];
 
