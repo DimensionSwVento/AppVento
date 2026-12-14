@@ -17,34 +17,39 @@ export type Faq = { q: string; a: string };
 
 export const ANALISTA_DOC_GUIDES: DocGuide[] = [
     {
+        title: "Crear una cuenta",
+        desc: "Registrarse en Vento por primera vez.",
+        url: "https://scribehow.com/o/7PDpgVkOTJGdP2TuVTf7Mg/viewer/Crear_una_cuenta_en_Vento__T9R8rTMkRjmQ4EJPhBH_7A",
+    },
+    {
         title: "Acceder a Vento",
-        desc: "Iniciar sesión, recuperar la contraseña y cerrar sesión.",
-        url: "",
+        desc: "Iniciar sesión, cerrar sesión y recuperar la contraseña.",
+        url: "https://scribehow.com/o/7PDpgVkOTJGdP2TuVTf7Mg/viewer/Iniciar_sesion_cerrar_sesion_y_recuperar_contrasena_en_Vento__CwDVZ4o4TQCHdYdWxgp9Dw",
     },
     {
         title: "Conocer la plataforma",
         desc: "El menú lateral, las fases del análisis y las herramientas del mapa.",
-        url: "",
+        url: "https://scribehow.com/o/7PDpgVkOTJGdP2TuVTf7Mg/viewer/Conocer_la_plataforma_de_Vento__dCuVC1GtTvGbybQGYlxb5g",
     },
     {
         title: "Seleccionar el área de estudio",
         desc: "Buscar un municipio, autoselección, selección por hexágonos y por coordenadas.",
-        url: "",
+        url: "https://scribehow.com/o/7PDpgVkOTJGdP2TuVTf7Mg/viewer/Seleccionar_el_area_del_proyecto__O9WdInTqR3aeva0ZpHVm0w",
     },
     {
         title: "Definir las características del proyecto",
         desc: "Tierra o mar, capacidad nominal y tipo de turbina.",
-        url: "",
+        url: "https://scribehow.com/o/7PDpgVkOTJGdP2TuVTf7Mg/viewer/Definir_las_caracteristicas_del_proyecto__xbfEWHV5RSe_KwQNU9YHzw",
     },
     {
         title: "Configurar variables y dimensiones",
         desc: "Variables informativas, variables del modelo y pesos por dimensión.",
-        url: "",
+        url: "https://scribehow.com/o/7PDpgVkOTJGdP2TuVTf7Mg/viewer/Configurar_variables_y_dimensiones__eptZRBlKRparsS7MpJ9Rrg",
     },
     {
         title: "Ver las variables en el mapa",
         desc: "Capas por variable, leyenda y lectura de los hexágonos.",
-        url: "",
+        url: "https://scribehow.com/o/7PDpgVkOTJGdP2TuVTf7Mg/viewer/Ver_variables_en_el_mapa__uxTbZNfySAOTvxWBkQshuw",
     },
     {
         title: "Generar, leer y descargar el informe",
@@ -65,7 +70,7 @@ export const ANALISTA_FAQ: Faq[] = [
     },
     {
         q: "Olvidé mi contraseña.",
-        a: "En la pantalla de inicio de sesión usa el enlace para recuperar la contraseña (ver guía 1).",
+        a: "En la pantalla de inicio de sesión usa el enlace para recuperar la contraseña (ver la guía "Acceder a Vento").",
     },
     {
         q: "¿Por qué no puedo seleccionar algunos hexágonos morados?",
