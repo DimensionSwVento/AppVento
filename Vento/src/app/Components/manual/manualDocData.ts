@@ -70,7 +70,7 @@ export const ANALISTA_FAQ: Faq[] = [
     },
     {
         q: "Olvidé mi contraseña.",
-        a: "En la pantalla de inicio de sesión usa el enlace para recuperar la contraseña (ver la guía "Acceder a Vento").",
+        a: "En la pantalla de inicio de sesión usa el enlace para recuperar la contraseña (ver la guía Acceder a Vento).",
     },
     {
         q: "¿Por qué no puedo seleccionar algunos hexágonos morados?",
