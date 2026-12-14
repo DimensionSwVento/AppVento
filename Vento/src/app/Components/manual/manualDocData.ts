@@ -1,6 +1,7 @@
 /**
- * Manual del analista en formato documento: guías paso a paso hechas en Scribe
- * y preguntas frecuentes. Se muestra en "Manual de uso" → "Analista · documento".
+ * Manuales en formato documento: guías paso a paso hechas en Scribe.
+ * - Analista: 8 guías + preguntas frecuentes ("Analista · documento").
+ * - Administración: 10 guías, solo para admins ("Administración · documento").
  *
  * Para publicar una guía basta con pegar su enlace de Scribe en `url`.
  * Mientras `url` esté vacío, la guía aparece como "Próximamente".
@@ -101,5 +102,58 @@ export const ANALISTA_FAQ: Faq[] = [
     {
         q: "¿A quién pido ayuda?",
         a: "Usa la opción Soporte del menú lateral, que abre un correo al equipo de soporte.",
+    },
+];
+
+export const ADMIN_DOC_GUIDES: DocGuide[] = [
+    {
+        title: "Usuarios y roles",
+        desc: "Buscar, crear, editar, desactivar y eliminar cuentas; asignar roles.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_usuarios_y_roles__HLnO45rGTTez8nBuUZtTew",
+    },
+    {
+        title: "Variables y datasets",
+        desc: "Variables del modelo e informativas, su detalle y el código de la máster.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_variables_y_datasets__Oggcy5a1RqmWJmdE38AyuQ",
+    },
+    {
+        title: "Calibración",
+        desc: "Clases de idoneidad, umbral e intervalos de las capas y del modelo.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_calibracion__AwDGAe9HRxyqvGDdUW3R0A",
+    },
+    {
+        title: "Metadatos",
+        desc: "Plantilla CSV, análisis y carga de metadatos de las variables.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_metadatos__PYAMZWHmRr6HHn-4PByp0Q",
+    },
+    {
+        title: "Normativa regulatoria",
+        desc: "Crear y editar las normas del marco regulatorio.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_normativa_regulatoria__gYTy511kQJeQ3HRUIG_Uww",
+    },
+    {
+        title: "Escenarios económicos",
+        desc: "Crear y editar escenarios y su horizonte.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_escenarios_economicos__MFveD-mMSBSzPQ6KYC_bGA",
+    },
+    {
+        title: "Aerogeneradores",
+        desc: "Crear y editar equipos: potencia, rotor, buje y elegibilidad.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_aerogeneradores__R4ArX-TsQJyXwZgvA5HRZA",
+    },
+    {
+        title: "Resumen del cálculo e informe",
+        desc: "Fórmula descriptiva, aviso legal e incentivos del informe.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_resumen_del_calculo_e_informe__mJgaEJojQDSEr94dmsyPPA",
+    },
+    {
+        title: "Columnas consumidas",
+        desc: "Buscar columnas y revisar su clasificación.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_columnas_consumidas__GIM9kbTjQ4KSxl_Dl8lMKA",
+    },
+    {
+        title: "Subir máster",
+        desc: "Cargar, revisar, guardar y cancelar una actualización de la máster.",
+        url: "https://scribehow.com/o/XjMSP3P_RDCSZbRA1NyHAA/viewer/VENTO__Administracion_subir_master__nZ51HG8KQJGLD64wegBpng",
     },
 ];
